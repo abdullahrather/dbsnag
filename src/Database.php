@@ -64,7 +64,7 @@ final readonly class Database
     /** Before anything is written into it */
     public function mustBeEmpty(): void
     {
-        if ($this->rows('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() LIMIT 1') !== []) {
+        if ($this->rows('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> \''.Mark::TABLE.'\' LIMIT 1') !== []) {
             throw new Problem("$this->address isn't empty. The copy needs an empty database, so nothing gets overwritten by accident.");
         }
     }

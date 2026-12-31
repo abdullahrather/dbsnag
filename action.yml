@@ -14,6 +14,8 @@ inputs:
     required: true
   settings:
     description: The file with what you said about your columns, dbsnag.json if you don't say.
+  replace:
+    description: Set to true to make a copy anew that this action made before with replace, instead of asking for an empty database.
 
 outputs:
   report:
@@ -41,10 +43,11 @@ runs:
         DBSNAG_FROM: ${{ inputs.from }}
         DBSNAG_TO: ${{ inputs.to }}
         SETTINGS: ${{ inputs.settings }}
+        REPLACE: ${{ inputs.replace }}
       run: |
         out=$(mktemp -d "$RUNNER_TEMP/dbsnag-XXXXXX")
         code=0
-        php "$DBSNAG" copy ${SETTINGS:+"--settings=$SETTINGS"} "--report=$out/dbsnag.html" 2>&1 | tee "$out/report.txt" || code=${PIPESTATUS[0]}
+        php "$DBSNAG" copy ${SETTINGS:+"--settings=$SETTINGS"} "--report=$out/dbsnag.html" $([ "$REPLACE" != true ] || echo --replace) 2>&1 | tee "$out/report.txt" || code=${PIPESTATUS[0]}
         if [ -s "$out/dbsnag.html" ]; then echo "report=$out/dbsnag.html" >> "$GITHUB_OUTPUT"; fi
         {
           echo '### dbsnag'

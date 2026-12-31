@@ -36,6 +36,7 @@ jobs:
 | `from` | The database to copy, such as `mysql://user:password@host:3306/shop`. Keep it in a secret. |
 | `to` | The empty database the copy goes into. |
 | `settings` | [The settings file](settings.md), `dbsnag.json` if you don't say. |
+| `replace` | `true` makes a copy anew that was made with `replace` before. |
 
 The output `report` is the path of the report as HTML.
 

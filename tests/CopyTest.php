@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dbsnag\Tests;
 
 use Dbsnag\Database;
+use Dbsnag\Mark;
 
 final class CopyTest extends DatabaseTestCase
 {
@@ -167,6 +168,38 @@ final class CopyTest extends DatabaseTestCase
         self::assertSame(0, $code);
         self::assertStringContainsString("  shop.contact: real values may stay here, because it is on our website\nNone of the 1 real values that were replaced is anywhere else in the copy.", $out);
         self::assertStringNotContainsString('unused', $out);
+    }
+
+    public function test_a_marked_copy_can_be_made_anew(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, email VARCHAR(90)); CREATE TABLE orders (id INT PRIMARY KEY, person INT, FOREIGN KEY (person) REFERENCES people (id));
+            CREATE VIEW mails AS SELECT email FROM people; CREATE FUNCTION one() RETURNS INT DETERMINISTIC RETURN 1; INSERT INTO people VALUES (1, 'marlene@firma.de'); INSERT INTO orders VALUES (1, 1)");
+        $to = $this->create();
+        $mails = [];
+        foreach ([1, 2] as $i) {
+            self::assertSame([0, ''], [$this->cli('copy', '--replace', self::url($from), self::url($to))[0], $this->cli('copy', self::url($from), self::url($to))[1]]);
+            $mails[] = Database::target($to)->rows('SELECT email FROM mails')[0]['email'];
+            Database::target($to)->run('CREATE TABLE of_mine (id INT)');
+        }
+
+        self::assertNotSame($mails[0], $mails[1]);
+        self::assertSame(['1'], array_column(Database::target($to)->rows('SELECT COUNT(*) AS n FROM orders'), 'n'));
+        self::assertStringNotContainsString(Mark::TABLE, $this->cli('scan', self::url($to))[1], 'The mark is no table of the application.');
+        self::assertSame([2, '', "Both addresses lead to the same database.\n"], $this->cli('copy', '--replace', self::url($to), self::url($to)));
+        self::assertCount(5, Database::target($to)->rows('SHOW TABLES'));
+    }
+
+    public function test_only_a_marked_copy_is_ever_emptied(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, zz VARCHAR(90)); INSERT INTO people VALUES (1, 'Qovundri')");
+        $live = $this->create('CREATE TABLE precious (id INT)');
+        self::assertStringContainsString("isn't empty", $this->cli('copy', '--replace', self::url($from), self::url($live))[2]);
+        self::assertCount(1, Database::target($live)->rows('SHOW TABLES'));
+
+        // An open question leaves the old copy as it is.
+        $old = $this->create('CREATE TABLE '.Mark::TABLE.' (token CHAR(32)); CREATE TABLE people (id INT)');
+        self::assertSame(2, $this->cli('copy', '--replace', self::url($from), self::url($old))[0]);
+        self::assertCount(2, Database::target($old)->rows('SHOW TABLES'));
     }
 
     public function test_it_needs_both_addresses(): void
