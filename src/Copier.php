@@ -41,8 +41,7 @@ final readonly class Copier
         if ($select === []) {
             return 0;
         }
-        $names = array_map(fn (Column $column): string => $this->target->name($column->name), $columns);
-        $insert = 'INSERT INTO '.$this->target->engine->table($table->name).' ('.implode(', ', $names).') VALUES ';
+        $insert = $this->target->engine->insert($table->name, array_map(static fn (Column $column): string => $column->name, array_values($columns)));
 
         $count = 0;
         $batch = [];

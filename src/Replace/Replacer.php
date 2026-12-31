@@ -66,7 +66,7 @@ final class Replacer
             }
         }
         foreach ($schema->tables as $table) {
-            foreach ([$table->primaryKey, ...array_values($table->uniqueKeys)] as $key) {
+            foreach ([$table->primaryKey, $table->different, ...array_values($table->uniqueKeys)] as $key) {
                 foreach ($key as $column) {
                     $this->unique[$table->name][$column] = true;
                 }

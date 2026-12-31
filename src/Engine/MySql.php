@@ -170,6 +170,11 @@ final readonly class MySql implements Engine
         return in_array($column->type, self::BINARY, true) ? "x'".bin2hex($value)."'" : $database->quote($value);
     }
 
+    public function insert(string $table, array $columns): string
+    {
+        return 'INSERT INTO '.$this->table($table).' ('.implode(', ', array_map($this->name(...), $columns)).') VALUES ';
+    }
+
     public function oneIn(int $number, array $key): string
     {
         return "MOD({$this->hash($key)}, $number) = 0";
@@ -184,6 +189,11 @@ final readonly class MySql implements Engine
     private function hash(array $key): string
     {
         return "CRC32(CONCAT_WS(',', ".implode(', ', array_map($this->name(...), $key)).'))';
+    }
+
+    public function has(Database $database, string $table): bool
+    {
+        return $database->rows('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '.$database->quote($table)) !== [];
     }
 
     public function isEmpty(Database $database): bool

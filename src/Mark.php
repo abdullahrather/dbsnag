@@ -24,14 +24,13 @@ final readonly class Mark
     public static function renew(Database $target): void
     {
         $target->engine->clear($target);
-        $target->run('CREATE TABLE '.self::TABLE." (token CHAR(32) NOT NULL PRIMARY KEY) COMMENT 'dbsnag copy --replace may empty this database'");
-        $target->run('INSERT INTO '.self::TABLE." VALUES ('".bin2hex(random_bytes(16))."')");
+        $table = $target->engine->table(self::TABLE);
+        $target->run("CREATE TABLE $table (token CHAR(32) NOT NULL PRIMARY KEY, note VARCHAR(90))");
+        $target->run("INSERT INTO $table VALUES ('".bin2hex(random_bytes(16))."', 'dbsnag copy --replace may empty this database')");
     }
 
     private static function token(Database $database): ?string
     {
-        $has = $database->rows("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '".self::TABLE."'") !== [];
-
-        return $has ? $database->rows('SELECT token FROM '.self::TABLE)[0]['token'] ?? '' : null;
+        return $database->engine->has($database, self::TABLE) ? $database->rows('SELECT token FROM '.$database->engine->table(self::TABLE))[0]['token'] ?? '' : null;
     }
 }

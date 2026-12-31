@@ -27,7 +27,7 @@ final class Shape
 
     private const array NUMBERS = ['int', 'bigint', 'mediumint', 'decimal'];
 
-    private const array PLACES = ['geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geomcollection', 'geometrycollection', 'inet4', 'inet6'];
+    private const array PLACES = ['geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geomcollection', 'geometrycollection', 'inet4', 'inet6', 'other'];
 
     private int $count = 0;
 
@@ -102,7 +102,7 @@ final class Shape
             return "{$findings[0]->kind->value} in some of the values, the others are unclear, such as $this->example";
         }
         if (in_array($this->column->type, self::PLACES, true)) {
-            return "holds values of the type {$this->column->type}, which dbsnag can't judge";
+            return 'holds values of the type '.($this->column->native ?? $this->column->type).", which dbsnag can't judge";
         }
         if ($this->count === 0) {
             return $isPart && $this->column->isText() ? 'empty in all rows looked at' : null;

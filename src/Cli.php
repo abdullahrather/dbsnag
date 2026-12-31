@@ -115,6 +115,9 @@ final readonly class Cli
     private function copy(Options $options): int
     {
         [$from, $to] = [$options->addresses[0], $options->addresses[1] ?? $options->addresses[0]];
+        if ($from->isPostgres !== $to->isPostgres) {
+            throw new Problem('The copy needs the same kind of database: PostgreSQL for PostgreSQL, and MySQL or MariaDB for MySQL or MariaDB.');
+        }
         $settings = $this->settings($options->settings);
         $source = Database::source($from);
         $target = Database::target($to);

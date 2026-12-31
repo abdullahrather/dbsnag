@@ -13,11 +13,12 @@ composer install
 composer check
 ```
 
-Most tests need a MySQL or MariaDB server and are skipped without one. They only touch databases they make themselves, named `dbsnag_test_…`:
+Most tests need a MySQL or MariaDB server or a PostgreSQL server, and are skipped without one. They only touch databases they make themselves, named `dbsnag_test_…`:
 
 ```bash
 docker run -d -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.4
-DBSNAG_TEST_SERVER=mysql://root:root@127.0.0.1:3306/mysql composer check
+docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=root postgres:18
+DBSNAG_TEST_SERVER=mysql://root:root@127.0.0.1:3306/mysql DBSNAG_TEST_POSTGRES=postgres://postgres:root@127.0.0.1:5432/postgres composer check
 ```
 
 ## Pull requests
