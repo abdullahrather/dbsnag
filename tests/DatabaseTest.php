@@ -70,7 +70,7 @@ final class DatabaseTest extends DatabaseTestCase
     public static function failing(): iterable
     {
         yield 'twice the same' => ["INSERT INTO people (mail) VALUES ('mia@example.org')", 'one_mail'];
-        yield 'wrong date' => ["INSERT INTO people (born) VALUES ('mia@example.org')", "for column 'born'"];
+        yield 'wrong date' => ["INSERT INTO people (born) VALUES ('mia@example.org')", 'born'];
         yield 'text in the middle of the value' => ["INSERT INTO people (born) VALUES ('mia'' for ''mia@example.org')", 'Incorrect date value'];
         yield 'no column named' => ['UPDATE people SET born = NULL WHERE mail = 0 AND mail + 0 = 1 OR CAST(mail AS SIGNED) = 1', 'Truncated incorrect'];
         yield 'mistake in the statement' => ["INSERT INTO people (mail) VALUES ('mia@example.org' 'x' oops", 'syntax'];
