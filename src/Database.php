@@ -55,6 +55,14 @@ final readonly class Database
         return $database;
     }
 
+    /** Before anything is written into it */
+    public function mustBeEmpty(): void
+    {
+        if ($this->rows('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() LIMIT 1') !== []) {
+            throw new Problem("$this->address isn't empty. The copy needs an empty database, so nothing gets overwritten by accident.");
+        }
+    }
+
     /** Runs a statement that gives no rows. */
     public function run(string $sql): void
     {

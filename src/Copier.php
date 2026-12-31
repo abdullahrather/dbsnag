@@ -28,9 +28,7 @@ final readonly class Copier
      */
     public function copy(Schema $schema, ?Closure $progress = null): void
     {
-        if ($this->target->rows('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() LIMIT 1') !== []) {
-            throw new Problem("{$this->target->address} isn't empty. The copy needs an empty database, so nothing gets overwritten by accident.");
-        }
+        $this->target->mustBeEmpty();
         // Tables may refer to each other in a circle, so no order would satisfy the checks.
         $this->target->run('SET SESSION foreign_key_checks = 0, SESSION unique_checks = 0');
         foreach ($schema->tables as $table) {
