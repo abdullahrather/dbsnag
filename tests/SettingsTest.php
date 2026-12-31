@@ -109,6 +109,7 @@ final class SettingsTest extends TestCase
         yield 'no JSON' => ['{', 'no valid JSON'];
         yield 'something else' => ['{"table": {}}', 'have to look like'];
         yield 'a link to nowhere' => ['{"links": {"orders.customer_id": "customers"}}', 'The link of orders.customer_id has to name a table and its column'];
+        yield 'an exception without a reason' => ['{"allowed": {"shops.owner": ""}}', 'Say why real values may stay in shops.owner.'];
         yield 'too few rows' => ['{"rows": {"members": -1}}', 'The rows of members to start with have to be a number'];
         yield 'rows without a condition' => ['{"rows": {"members": " "}}', 'The rows of members to start with have to be a number'];
         yield 'no columns' => ['{"tables": {"members": "keep"}}', 'have to name its columns'];
