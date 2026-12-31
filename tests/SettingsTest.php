@@ -69,6 +69,14 @@ final class SettingsTest extends TestCase
         self::assertSame($written, Settings::parse($written)->with($scan), 'Writing them again changes nothing.');
     }
 
+    public function test_rows_to_start_with(): void
+    {
+        $settings = Settings::parse('{"rows": {"members": 100, "shops": "id < 9"}}');
+
+        self::assertSame(['members' => 100, 'shops' => 'id < 9'], $settings->rows);
+        self::assertSame(['rows' => ['members' => 100, 'shops' => 'id < 9'], 'tables' => []], json_decode($settings->with(new Scan([], [])), true));
+    }
+
     #[DataProvider('mistakes')]
     public function test_mistakes_are_explained(string $json, string $message): void
     {
@@ -82,6 +90,8 @@ final class SettingsTest extends TestCase
     {
         yield 'no JSON' => ['{', 'no valid JSON'];
         yield 'something else' => ['{"table": {}}', 'have to look like'];
+        yield 'too few rows' => ['{"rows": {"members": -1}}', 'The rows of members to start with have to be a number'];
+        yield 'rows without a condition' => ['{"rows": {"members": " "}}', 'The rows of members to start with have to be a number'];
         yield 'no columns' => ['{"tables": {"members": "keep"}}', 'have to name its columns'];
         yield 'a wrong word' => ['{"tables": {"members": {"town": "citty"}}}', "I don't understand the setting of members.town. It can be one of: keep, text, filler, empty, email"];
         yield 'no word' => ['{"tables": {"members": {"town": {"a": 1}}}}', "I don't understand the setting of members.town."];

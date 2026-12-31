@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dbsnag;
 
 use Composer\InstalledVersions;
+use Dbsnag\Choose\Chooser;
 use Dbsnag\Find\Finder;
 use Dbsnag\Find\Report;
 use Dbsnag\Replace\Fake;
@@ -28,6 +29,7 @@ final readonly class Cli
                          other programs on this computer can see what stands here.
           --rows=N       about how many rows of each table to look at, 0 for all
           --settings=F   the file with what you said about your columns, dbsnag.json if there is one
+                         For a smaller copy, write into it where to start: "rows": {"customers": 100}
           --save         write the open questions into that file, for you to answer
           -h, --help     show this help
           -V, --version  show the version
@@ -168,11 +170,13 @@ final readonly class Cli
             throw new Problem('Nothing was copied, because '.count($scan->questions).' of these places may hold personal data. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
         }
         $replacer = new Replacer($schema, $scan, new Fake(Key::random()), $settings);
+        $choice = (new Chooser($source, $schema))->choose($settings->rows);
         fwrite($this->out, "\nCopying to $to\n");
 
         $replacer->learn($source);
-        (new Copier($source, $target, $replacer->row(...)))->copy($schema, function (string $table, int $rows): void {
-            fwrite($this->out, '  '.Report::clean($table).": $rows ".($rows === 1 ? 'row' : 'rows')."\n");
+        (new Copier($source, $target, $replacer->row(...), $choice))->copy($schema, function (string $table, int $rows) use ($scan, $choice, $schema): void {
+            $of = $choice->count($schema->tables[$table]) === null ? '' : ' of '.$scan->rows[$table]['all'];
+            fwrite($this->out, '  '.Report::clean($table).": $rows$of ".("$rows$of" === '1' ? 'row' : 'rows')."\n");
         });
         foreach ((new Extras($source, $target))->copy($schema) as $reason) {
             fwrite($this->out, 'Left out: '.Report::clean($reason)."\n");

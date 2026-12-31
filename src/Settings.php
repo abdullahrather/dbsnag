@@ -17,11 +17,16 @@ use JsonException;
  *     {"tables": {"members": {"poblacion": "city", "payload": {"client.name": "full name"}}, "*": {"description": "keep"}}}
  *
  * The table * stands for all tables. A question not answered yet stands there with a ? in front.
+ *
+ * For a smaller copy, "rows" says where to start: {"customers": 100} or {"customers": "country = 'DE'"}.
  */
 final readonly class Settings
 {
-    /** @param array<string, array<string, string|array<string, string>>> $tables */
-    private function __construct(private array $tables) {}
+    /**
+     * @param  array<string, array<string, string|array<string, string>>>  $tables
+     * @param  array<string, int|string>  $rows  how many rows of a table to start with, or a condition in SQL
+     */
+    private function __construct(private array $tables, public array $rows = []) {}
 
     public static function none(): self
     {
@@ -35,7 +40,8 @@ final readonly class Settings
         } catch (JsonException $e) {
             throw new Problem('The settings are no valid JSON: '.$e->getMessage().'.');
         }
-        if (! is_array($read) || array_keys($read) !== ['tables'] || ! is_array($read['tables'])) {
+        $read = is_array($read) ? $read + ['tables' => [], 'rows' => []] : [];
+        if (! is_array($read['tables'] ?? null) || ! is_array($read['rows']) || count($read) !== 2) {
             throw new Problem('The settings have to look like {"tables": {"members": {"town": "city"}}}.');
         }
         $tables = [];
@@ -55,7 +61,15 @@ final readonly class Settings
             }
         }
 
-        return new self($tables);
+        $rows = [];
+        foreach ($read['rows'] as $table => $which) {
+            if ((! is_int($which) || $which < 0) && (! is_string($which) || trim($which) === '')) {
+                throw new Problem("The rows of $table to start with have to be a number, or a condition such as \"id < 100\".");
+            }
+            $rows[(string) $table] = $which;
+        }
+
+        return new self($tables, $rows);
     }
 
     /** @return list<string> */
@@ -122,7 +136,7 @@ final readonly class Settings
             }
         }
 
-        return json_encode(['tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
+        return json_encode([...$this->rows === [] ? [] : ['rows' => (object) $this->rows], 'tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
     }
 
     private static function meaning(string $said): Kind|Answer|null

@@ -82,6 +82,24 @@ final class CopyTest extends DatabaseTestCase
         self::assertNotSame('Qovstad', Database::target($to)->rows('SELECT poblacion FROM people')[0]['poblacion']);
     }
 
+    public function test_a_smaller_copy(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, email VARCHAR(90)); CREATE TABLE orders (id INT PRIMARY KEY, person INT, FOREIGN KEY (person) REFERENCES people(id));
+            INSERT INTO people VALUES (1, 'marlene@firma.de'), (2, 'tobias@firma.de'), (3, 'greta@firma.de'); INSERT INTO orders VALUES (1, 1), (2, 2), (3, 2)");
+        $to = $this->create();
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        file_put_contents($file, '{"rows": {"people": "id = 2"}}');
+        try {
+            [$code, $out, $err] = $this->cli('copy', "--settings=$file", self::url($from), self::url($to));
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame([0, ''], [$code, $err]);
+        self::assertStringContainsString("  orders: 2 of 3 rows\n  people: 1 of 3 rows\n", $out);
+        self::assertSame(['2', '3'], array_column(Database::target($to)->rows('SELECT id FROM orders ORDER BY id'), 'id'));
+    }
+
     public function test_it_needs_both_addresses(): void
     {
         $from = self::url($this->create());
