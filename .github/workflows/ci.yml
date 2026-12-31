@@ -229,3 +229,12 @@ jobs:
             docker rm -f web
           done
           test -s key1 && cmp key1 key2
+      - name: It believes a server in front of it only when told to
+        run: |
+          for proxies in "" 0.0.0.0/0; do
+            docker run -d --name web -p 8080:8080 ${proxies:+-e "TRUSTED_PROXIES=$proxies"} dbsnag-web
+            curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/up
+            curl -sf -H 'X-Forwarded-Proto: https' http://localhost:8080/setup | grep -o 'src="http[s]*://localhost' | head -n 1 >> seen
+            docker rm -f web
+          done
+          test "$(cat seen)" = "$(printf 'src="http://localhost\nsrc="https://localhost')"
