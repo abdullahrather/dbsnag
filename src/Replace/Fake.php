@@ -112,8 +112,8 @@ final readonly class Fake
     private function each(string $value, array $parts): string
     {
         return self::likeCase($value, (string) preg_replace_callback('/[\p{L}\p{M}\p{N}\'’.]+/u', function (array $word) use ($parts): string {
-            // von, de and a single initial say nothing about a person.
-            return preg_match('/^(?:\p{Ll}{1,3}|\p{Lu}\.?)$/u', $word[0]) === 1 && mb_strtolower($word[0]) === $word[0] ? $word[0] : $this->name($parts, $word[0]);
+            // They say nothing about a person.
+            return preg_match('/^(?:von|vom|van|zu|zur|de|del|della|der|den|di|da|dos|du|la|le|ter|ten|af|bin|al|el)$/', $word[0]) === 1 ? $word[0] : $this->name($parts, $word[0]);
         }, mb_scrub($value)));
     }
 
@@ -173,13 +173,16 @@ final readonly class Fake
     /** Up to half a year earlier or later, so ages stay about right. */
     private function birthday(string $value): string
     {
-        foreach (['Y-m-d' => '/^\d{4}-\d\d-\d\d/', 'd.m.Y' => '/^\d\d\.\d\d\.\d{4}/', 'd/m/Y' => '#^\d\d/\d\d/\d{4}#', 'Ymd' => '/^(?:19|20)\d{6}$/'] as $form => $pattern) {
+        if (preg_match('/[1-9]/', $value) !== 1) {
+            return $value; // 0000-00-00 is no birthday
+        }
+        foreach (['Y-m-d' => '/^\d{4}-\d\d-\d\d/', 'd.m.Y' => '/^\d\d\.\d\d\.\d{4}/', 'd/m/Y' => '#^\d\d/\d\d/\d{4}#', 'm/d/Y' => '#^\d\d/\d\d/\d{4}#', 'Ymd' => '/^(?:19|20)\d{6}$/'] as $form => $pattern) {
             if (preg_match($pattern, $value, $match) !== 1) {
                 continue;
             }
             $date = \DateTimeImmutable::createFromFormat("!$form", $match[0]);
             if ($date === false || $date->format($form) !== $match[0]) {
-                return $value; // 0000-00-00
+                continue;
             }
             $days = 1 + $this->key->number('birthday', $date->format('Y-m-d'), 182);
             $sign = $this->key->number('earlier', $date->format('Y-m-d'), 2) === 0 ? '-' : '+';

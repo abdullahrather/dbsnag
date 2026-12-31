@@ -39,6 +39,9 @@ final class FakeTest extends TestCase
         yield 'birthday' => [Kind::Birthday, '1980-05-17', '/^19(79|80)-\d\d-\d\d$/'];
         yield 'birthday with a time' => [Kind::Birthday, '1980-05-17 00:00:00', '/^19(79|80)-\d\d-\d\d 00:00:00$/'];
         yield 'German birthday' => [Kind::Birthday, '17.05.1980', '/^\d\d\.\d\d\.19(79|80)$/'];
+        yield 'American birthday' => [Kind::Birthday, '05/17/1980', '#^\d\d/\d\d/19(79|80)$#'];
+        yield 'impossible birthday' => [Kind::Birthday, '1980-02-30', '/^\d{4}-\d\d-\d\d$/'];
+        yield 'short first name in small letters' => [Kind::FirstName, 'tom', '/^\p{Ll}{4,}$/u'];
         yield 'year of birth' => [Kind::Birthday, '1980', '/^19(78|79|81|82)$/'];
         yield 'street' => [Kind::Street, 'Lindenweg 12', '/^\p{L}+weg \d+$/u'];
         yield 'street with the number in front' => [Kind::Street, '12 Mill Lane', '/^\d+ \p{L}+ Street$/u'];
