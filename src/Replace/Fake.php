@@ -70,6 +70,19 @@ final readonly class Fake
         return self::cut($fake, $length, 0);
     }
 
+    /** For columns that hold numbers. The first digit stays, so the number stays as long and fits. */
+    public function number(Kind $kind, string $value): string
+    {
+        if ($kind === Kind::Birthday && preg_match('/^(?:19|20)\d\d(?:\d{4})?$/', $value) === 1) {
+            return $this->birthday($value);
+        }
+        if ($kind === Kind::Ip) {
+            return (string) (10 * 2 ** 24 + $this->key->number('ip', $value, 2 ** 24));
+        }
+
+        return preg_match('/^(-?\d)(\d+)(\.\d+)?$/', $value, $match) === 1 ? $match[1].$this->scrambler->scramble("$kind->value $match[1]", $match[2]).($match[3] ?? '') : $value;
+    }
+
     /** Shortens from the front of what may go, so the last characters, which make the value unique, stay. */
     private static function cut(string $value, ?int $length, int $keep): string
     {
