@@ -86,6 +86,8 @@ final class PeopleTest extends TestCase
     public function test_a_short_last_name_is_no_company(): void
     {
         self::assertFalse(People::isCompany('Pedro Sa'));
+        self::assertFalse(People::isCompany('PEDRO SA'));
+        self::assertTrue(People::isCompany('PEDRO GMBH & SONS'));
         self::assertTrue(People::isCompany('Pedro SA'));
         self::assertTrue(People::isCompany('Berg & sons'));
     }

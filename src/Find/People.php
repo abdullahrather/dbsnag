@@ -157,6 +157,11 @@ final class People
 
     public static function isCompany(string $value): bool
     {
+        // In a database that writes everything in capitals, PEDRO SA is a person.
+        if (mb_strtoupper($value) === $value) {
+            $value = (string) preg_replace('/(?<![\p{L}\p{N}])[A-Z]{2,3}(?![\p{L}\p{N}])/u', '', $value);
+        }
+
         return preg_match(self::COMPANY, $value) === 1;
     }
 
