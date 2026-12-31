@@ -50,9 +50,12 @@ final class People
 
     public static function isFirst(string $value): bool
     {
-        // Anna-Lena and Anna Lena count when the first part does.
-        return preg_match('/^\s*('.self::WORD.'(?: '.self::WORD.')?)\s*$/u', self::capital($value), $match) === 1
-            && self::knows(self::FIRST, preg_split('/[ -]/', $match[1])[0] ?? '');
+        // Of Anna-Lena the first part has to be known. Behind a gap, both: Anna Schmidt is no first name.
+        if (preg_match('/^\s*('.self::WORD.')(?: ('.self::WORD.'))?\s*$/u', self::capital($value), $match) !== 1) {
+            return false;
+        }
+
+        return self::knows(self::FIRST, explode('-', $match[1])[0]) && (! isset($match[2]) || self::knows(self::FIRST, $match[2]));
     }
 
     public static function isLast(string $value): bool
@@ -82,7 +85,7 @@ final class People
             return [];
         }
         $end = '(?![\p{L}\p{N}@_])';
-        $last = '(?: \p{Lu}\.)? (?:'.self::LINK.' ){0,2}('.self::WORD.')'.$end;
+        $last = '(?: \p{Lu}\.)?+ (?:'.self::LINK.' ){0,2}('.self::WORD.')'.$end;
         // Only looks ahead at the last name, so that after "Call Anna" the search goes on with Anna and not behind it.
         preg_match_all('/(?<![\p{L}\p{N}@.\/_-])('.self::WORD.')(?='.$last.')/u', $text, $matches, PREG_OFFSET_CAPTURE);
         $hits = [];

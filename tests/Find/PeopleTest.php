@@ -23,6 +23,11 @@ final class PeopleTest extends TestCase
         self::assertTrue(People::isFirst($value));
     }
 
+    public function test_a_full_name_is_no_first_name(): void
+    {
+        self::assertFalse(People::isFirst('Anna Schmidt'));
+    }
+
     #[TestWith(['Schmidt'])]
     #[TestWith(['Müller-Falkenrath'])]
     #[TestWith(['de Silva'])]
@@ -71,6 +76,11 @@ final class PeopleTest extends TestCase
     public function test_the_words_around_a_name_do_not_matter(string $text, string $name): void
     {
         self::assertSame([$name], array_map(static fn (Hit $hit): string => $hit->text, People::in($text)));
+    }
+
+    public function test_an_initial_is_no_last_name(): void
+    {
+        self::assertSame([], People::in('Anna M. went home'));
     }
 
     public function test_an_address_is_no_name(): void
