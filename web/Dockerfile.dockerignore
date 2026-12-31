@@ -1,0 +1,14 @@
+*
+!LICENSE
+!composer.json
+!bin
+!src
+!web
+web/.env
+web/database/*.sqlite
+web/node_modules
+web/public/build
+web/public/hot
+web/storage
+web/tests
+web/vendor
