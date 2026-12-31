@@ -1,4 +1,5 @@
-export type Place = { host: string; port: number; database: string; user: string; hasPassword: boolean };
+export type Kind = 'mysql' | 'postgres';
+export type Place = { kind: Kind; host: string; port: number; database: string; user: string; hasPassword: boolean };
 export type Status = 'waiting' | 'running' | 'stopping' | 'stopped' | 'done' | 'left' | 'asked' | 'failed';
 export type Run = { id: number; kind: 'scan' | 'copy'; status: Status; startedAt: string | null; finishedAt: string | null };
 export type Report = {

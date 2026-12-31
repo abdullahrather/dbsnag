@@ -1,16 +1,24 @@
 import { Link, useForm } from '@inertiajs/react';
 import Layout from '../parts/Layout';
-import type { Place } from '../parts/types';
+import type { Kind, Place } from '../parts/types';
 import { Button, Card, Field, look } from '../parts/ui';
 
 type Given = { host: string; port: string; database: string; user: string; password: string };
-type Values = { name: string; source: Given; target: Given };
+type Values = { name: string; kind: Kind; source: Given; target: Given };
+
+const kinds: Record<Kind, { label: string; port: string }> = { mysql: { label: 'MySQL or MariaDB', port: '3306' }, postgres: { label: 'PostgreSQL', port: '5432' } };
 
 const given = (place?: Place): Given => ({ host: place?.host ?? '', port: String(place?.port ?? 3306), database: place?.database ?? '', user: place?.user ?? '', password: '' });
 
 export default function Edit({ project }: { project: { id: number; name: string; source: Place; target: Place } | null }) {
-    const form = useForm<Values>({ name: project?.name ?? '', source: given(project?.source), target: given(project?.target) });
+    const form = useForm<Values>({ name: project?.name ?? '', kind: project?.source.kind ?? 'mysql', source: given(project?.source), target: given(project?.target) });
     const errors = form.errors as Record<string, string | undefined>;
+
+    const choose = (kind: Kind) => {
+        // A port that was typed in stays.
+        const moved = (place: Given): Given => (place.port === kinds[form.data.kind].port ? { ...place, port: kinds[kind].port } : place);
+        form.setData({ ...form.data, kind, source: moved(form.data.source), target: moved(form.data.target) });
+    };
 
     const place = (which: 'source' | 'target', title: string, about: string) => {
         const input = (field: keyof Given, label: string, more: Partial<React.ComponentProps<typeof Field>> = {}) => (
@@ -61,6 +69,20 @@ export default function Edit({ project }: { project: { id: number; name: string;
                 <div className="max-w-md">
                     <Field id="name" label="Name" hint="Only for you, such as Webshop" required maxLength={100} value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} error={errors.name} />
                 </div>
+                <fieldset>
+                    <legend className="mb-1.5 text-sm font-medium">Kind of both databases</legend>
+                    <div className="flex flex-wrap gap-2">
+                        {(Object.keys(kinds) as Kind[]).map((kind) => (
+                            <label
+                                key={kind}
+                                className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-card px-4 text-[0.9375rem] transition hover:border-soft has-checked:border-teal has-checked:bg-mint has-checked:text-teal has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal"
+                            >
+                                <input type="radio" name="kind" value={kind} checked={form.data.kind === kind} onChange={() => choose(kind)} className="accent-teal" />
+                                {kinds[kind].label}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
                 <div className="grid gap-6 lg:grid-cols-2">
                     {place('source', 'The real database', 'It is only read. A user who may only read it is enough.')}
                     {place('target', 'The test copy', 'A database that is still empty. Later copies replace the earlier one.')}

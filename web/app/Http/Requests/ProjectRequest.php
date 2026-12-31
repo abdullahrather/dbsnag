@@ -17,7 +17,7 @@ final class ProjectRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        $rules = ['name' => ['required', 'string', 'max:100']];
+        $rules = ['name' => ['required', 'string', 'max:100'], 'kind' => ['required', 'in:mysql,postgres']];
         foreach (['source', 'target'] as $which) {
             $rules += [
                 "$which.host" => ['required', 'string', 'max:255', 'regex:/^[\w.:-]+$/D'],
@@ -77,7 +77,7 @@ final class ProjectRequest extends FormRequest
     {
         $password = $this->string("$which.password")->toString();
 
-        return [...$this->login($which), 'database' => $this->string("$which.database")->toString(), 'password' => $password === '' ? $this->saved($which)['password'] ?? '' : $password];
+        return ['kind' => $this->input('kind') === 'postgres' ? 'postgres' : 'mysql', ...$this->login($which), 'database' => $this->string("$which.database")->toString(), 'password' => $password === '' ? $this->saved($which)['password'] ?? '' : $password];
     }
 
     /** @return array{host: string, port: int, user: string} */

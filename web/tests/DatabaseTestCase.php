@@ -15,6 +15,8 @@ use PDO;
  */
 abstract class DatabaseTestCase extends TestCase
 {
+    protected const string SERVER = 'DBSNAG_TEST_SERVER';
+
     /** @var list<string> */
     private array $made = [];
 
@@ -23,9 +25,9 @@ abstract class DatabaseTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $server = getenv('DBSNAG_TEST_SERVER');
+        $server = getenv(static::SERVER);
         if ($server === false || $server === '') {
-            self::markTestSkipped('DBSNAG_TEST_SERVER is not set.');
+            self::markTestSkipped(static::SERVER.' is not set.');
         }
         $this->server = Address::parse($server);
     }
@@ -43,14 +45,14 @@ abstract class DatabaseTestCase extends TestCase
     {
         $name = 'dbsnag_test_'.bin2hex(random_bytes(6));
         $pdo = $this->pdo();
-        $pdo->exec("CREATE DATABASE $name CHARACTER SET utf8mb4");
+        $pdo->exec("CREATE DATABASE $name".($this->server->isPostgres ? '' : ' CHARACTER SET utf8mb4'));
         $this->made[] = $name;
-        $pdo->exec("USE $name");
+        $pdo = $this->pdo($name);
         foreach (array_filter(explode('; ', $sql)) as $statement) {
             $pdo->exec($statement);
         }
 
-        return ['host' => $this->server->host, 'port' => $this->server->port, 'user' => $this->server->user, 'database' => $name, 'password' => $this->server->password];
+        return ['kind' => $this->server->isPostgres ? 'postgres' : 'mysql', 'host' => $this->server->host, 'port' => $this->server->port, 'user' => $this->server->user, 'database' => $name, 'password' => $this->server->password];
     }
 
     protected function project(string $sql = ''): Project
@@ -58,8 +60,10 @@ abstract class DatabaseTestCase extends TestCase
         return Project::query()->create(['name' => 'Shop', 'source' => $this->database($sql), 'target' => $this->database()]);
     }
 
-    private function pdo(): PDO
+    private function pdo(?string $database = null): PDO
     {
-        return new PDO("mysql:host={$this->server->host};port={$this->server->port};charset=utf8mb4", $this->server->user, $this->server->password);
+        $place = "host={$this->server->host};port={$this->server->port};dbname=".($database ?? $this->server->database);
+
+        return new PDO($this->server->isPostgres ? "pgsql:$place" : "mysql:$place;charset=utf8mb4", $this->server->user, $this->server->password);
     }
 }
