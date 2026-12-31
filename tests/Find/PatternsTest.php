@@ -64,6 +64,16 @@ final class PatternsTest extends TestCase
         );
     }
 
+    public function test_an_id_made_by_a_computer_is_no_phone_number_or_bank_account(): void
+    {
+        foreach (['00684512-7563-b4ef-a826-0bda018fb8df', 'be772fd1-8413-2e7e-edbc-81773bf6b33e', 'F60D7E5C-03C7-BA92-2CD2-BC9A9742239C'] as $id) {
+            self::assertSame([], Patterns::in($id));
+            self::assertEquals([new Hit(Kind::Phone, 42, '0151 2345678')], Patterns::in("for $id: 0151 2345678"));
+            self::assertSame(Kind::Email, Patterns::whole("$id@shop.example"));
+            self::assertSame(Kind::Email, Patterns::whole("$id.reply@shop.example"));
+        }
+    }
+
     public function test_a_very_long_text_does_not_take_forever(): void
     {
         foreach (['a', '1', '1 ', 'a@', 'a.', '1.', ':', '+1', '-', 'DE12 '] as $piece) {
