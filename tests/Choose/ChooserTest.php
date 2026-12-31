@@ -68,6 +68,15 @@ final class ChooserTest extends DatabaseTestCase
         self::assertSame(['1'], array_column($target->rows('SELECT n FROM d'), 'n'));
     }
 
+    public function test_links_the_server_takes_for_the_same(): void
+    {
+        $sql = "CREATE TABLE c (k VARCHAR(20), part INT, PRIMARY KEY (k, part)); INSERT INTO c VALUES ('Ünï', 1), ('x', 1);
+            CREATE TABLE d (id INT PRIMARY KEY, k VARCHAR(20), part INT, FOREIGN KEY (k, part) REFERENCES c(k, part)); INSERT INTO d VALUES (1, 'ünï', 1), (2, 'X', 1), (3, NULL, 1);
+            CREATE TABLE start (id INT PRIMARY KEY, k VARCHAR(20), part INT, FOREIGN KEY (k, part) REFERENCES c(k, part)); INSERT INTO start VALUES (1, 'ÜNÏ', 1)";
+
+        self::assertSame(['c' => 'Ünï', 'd' => '1,3', 'start' => '1'], $this->copied($sql, ['start' => 1]));
+    }
+
     public function test_more_rows_than_fit_into_one_query(): void
     {
         $sql = 'CREATE TABLE a (id INT PRIMARY KEY); CREATE TABLE b (id INT PRIMARY KEY, a INT, FOREIGN KEY (a) REFERENCES a(id)); INSERT INTO a VALUES '.implode(', ', array_map(static fn (int $i): string => "($i)", range(1, 1300))).'; INSERT INTO b SELECT id, id FROM a';

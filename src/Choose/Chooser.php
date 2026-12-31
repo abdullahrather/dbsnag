@@ -137,9 +137,31 @@ final class Chooser
             $columns = [...$columns, ...$this->links[$number]->otherColumns];
         }
         $select = $key === null ? $table->select(array_values(array_unique($columns))) : array_map(Database::name(...), array_values(array_unique($columns)));
+        foreach ($this->outgoing[$table->name] ?? [] as $number) {
+            $select = [...$select, ...$this->asWrittenThere($table, $number)];
+        }
         foreach ($this->source->each('SELECT '.implode(', ', $select).' FROM '.Database::name($table->name).$which) as $row) {
             yield Choice::id($table, $row) => $row;
         }
+    }
+
+    /**
+     * For most languages, the server takes "ünï" and "Ünï" for the same. So it has to say how the other row writes it.
+     *
+     * @return list<string>
+     */
+    private function asWrittenThere(Table $table, int $number): array
+    {
+        $link = $this->links[$number];
+        if (array_filter($link->columns, static fn (string $name): bool => $table->columns[$name]->isText()) === []) {
+            return [];
+        }
+        $isSame = implode(' AND ', array_map(static fn (string $column, string $other): string => 'other.'.Database::name($other).' = '.Database::name($table->name).'.'.Database::name($column), $link->columns, $link->otherColumns));
+
+        return array_map(
+            static fn (string $other, int $i): string => '(SELECT other.'.Database::name($other).' FROM '.Database::name($link->otherTable)." AS other WHERE $isSame LIMIT 1) AS ".Database::name("link $number $i"),
+            $link->otherColumns, array_keys($link->otherColumns),
+        );
     }
 
     /**
@@ -165,6 +187,9 @@ final class Chooser
     private function pointer(int $number, array $row): ?string
     {
         $link = $this->links[$number];
+        if (array_key_exists("link $number 0", $row)) {
+            return self::value(array_map(static fn (int $i): string => "link $number $i", array_keys($link->columns)), $row);
+        }
 
         // Without a foreign key to check it, many applications write 0 or nothing when there is no other row.
         return ! $link->isChecked && in_array($row[$link->columns[0]], ['0', ''], true) ? null : self::value($link->columns, $row);
