@@ -17,7 +17,8 @@ final readonly class Schema
     {
         $names = ['BASE TABLE' => [], 'VIEW' => []];
         foreach ($database->rows('SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME') as $row) {
-            $names[(string) $row['type']][] = (string) $row['name'];
+            // MariaDB calls a table that keeps its old rows SYSTEM VERSIONED.
+            $names[$row['type'] === 'SYSTEM VERSIONED' ? 'BASE TABLE' : (string) $row['type']][] = (string) $row['name'];
         }
 
         $columns = [];
@@ -38,9 +39,9 @@ final readonly class Schema
         $keys = [];
         foreach ($database->rows(
             'SELECT TABLE_NAME AS tab, INDEX_NAME AS name, COLUMN_NAME AS col FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 AND COLUMN_NAME IS NOT NULL ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX'
+            WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX'
         ) as $row) {
-            $keys[(string) $row['tab']][(string) $row['name']][] = (string) $row['col'];
+            $keys[(string) $row['tab']][(string) $row['name']][] = $row['col'];
         }
 
         /** @var array<string, array<string, array{other: string, columns: non-empty-list<string>, otherColumns: non-empty-list<string>}>> $foreign */
@@ -60,7 +61,11 @@ final readonly class Schema
 
         $tables = [];
         foreach ($names['BASE TABLE'] as $name) {
-            $unique = $keys[$name] ?? [];
+            // A key over an expression, such as LOWER(mail), has a part without a column. The rest of it alone isn't unique.
+            $unique = array_filter(array_map(
+                static fn (array $columns): array => in_array(null, $columns, true) ? [] : array_map(strval(...), $columns),
+                $keys[$name] ?? [],
+            ));
             $primary = $unique['PRIMARY'] ?? [];
             unset($unique['PRIMARY']);
             $foreignKeys = [];

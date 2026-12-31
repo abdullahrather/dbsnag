@@ -41,6 +41,25 @@ final class SchemaTest extends DatabaseTestCase
         self::assertSame([], $schema->tables['odd `name']->primaryKey);
     }
 
+    public function test_a_key_over_an_expression_is_not_taken_for_a_key_over_the_rest(): void
+    {
+        if ($this->is_mariadb()) {
+            $this->expectNotToPerformAssertions(); // MariaDB has no such keys
+
+            return;
+        }
+        $schema = Schema::of(Database::source($this->create('CREATE TABLE t (a INT, b VARCHAR(20), c INT, UNIQUE KEY mixed (a, (LOWER(b))), UNIQUE KEY plain (a, c))')));
+
+        self::assertSame(['plain' => ['a', 'c']], $schema->tables['t']->uniqueKeys);
+    }
+
+    public function test_a_table_that_keeps_its_old_rows(): void
+    {
+        $versioned = $this->is_mariadb() ? ' WITH SYSTEM VERSIONING' : '';
+
+        self::assertSame(['t'], array_keys(Schema::of(Database::source($this->create("CREATE TABLE t (a INT)$versioned")))->tables));
+    }
+
     public function test_an_empty_database(): void
     {
         self::assertSame([], Schema::of(Database::source($this->create()))->tables);

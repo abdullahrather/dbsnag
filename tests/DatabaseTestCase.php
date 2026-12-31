@@ -52,4 +52,11 @@ abstract class DatabaseTestCase extends TestCase
 
         return new Address($this->address->host, $this->address->port, $name, $this->address->user, $this->address->password);
     }
+
+    protected function is_mariadb(): bool
+    {
+        $version = $this->server->getAttribute(PDO::ATTR_SERVER_VERSION);
+
+        return is_string($version) && str_contains($version, 'MariaDB');
+    }
 }
