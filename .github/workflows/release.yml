@@ -1,7 +1,7 @@
 name: Release
 
 # Every pull request merged into main becomes a version: a tag, which Packagist follows, a GitHub release with the PHAR,
-# and a Docker image.
+# and two Docker images: the command and the web interface.
 #   no label            -> patch  (0.1.0 -> 0.1.1)
 #   label release:minor -> minor  (0.1.1 -> 0.2.0)
 #   label release:major -> major  (0.9.0 -> 1.0.0)
@@ -86,16 +86,23 @@ jobs:
             gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/$major" -f sha="$GITHUB_SHA"
 
   image:
-    name: Docker image
+    name: Docker image (${{ matrix.image.name }})
     needs: release
     if: needs.release.outputs.next
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - { name: dbsnag, file: Dockerfile }
+          - { name: dbsnag-web, file: web/Dockerfile }
     permissions:
       contents: read
       packages: write # the image
     env:
-      IMAGE: ghcr.io/${{ github.repository }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}
+      FILE: ${{ matrix.image.file }}
       NEXT: ${{ needs.release.outputs.next }}
     steps:
       - uses: actions/checkout@v7
@@ -104,4 +111,4 @@ jobs:
       - run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: docker buildx build --push --platform linux/amd64,linux/arm64 --build-arg "VERSION=$NEXT" -t "$IMAGE:$NEXT" -t "$IMAGE:${NEXT%%.*}" -t "$IMAGE:latest" .
+      - run: docker buildx build --push -f "$FILE" --platform linux/amd64,linux/arm64 --build-arg "VERSION=$NEXT" -t "$IMAGE:$NEXT" -t "$IMAGE:${NEXT%%.*}" -t "$IMAGE:latest" .

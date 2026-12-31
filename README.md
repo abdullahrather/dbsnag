@@ -64,6 +64,18 @@ None of the 18 real values that were replaced is in the copy. What you said to k
 
 **It only reads your database:** the server refuses every write on that connection. dbsnag sends nothing anywhere else.
 
+## In the browser
+
+The same with a web interface, for one person on their own computer or server:
+
+```bash
+docker run -d --name dbsnag -p 127.0.0.1:8080:8080 -v dbsnag:/data ghcr.io/abdullahrather/dbsnag-web
+```
+
+![What was found in a made-up web shop, with a choice for each column](assets/web.png)
+
+Then open http://localhost:8080. [More about it](docs/web.md)
+
 ## A smaller copy
 
 Say where to start, and it takes everything that belongs to these rows and everything they need:
@@ -83,6 +95,7 @@ Say where to start, and it takes everything that belongs to these rows and every
 
 - [A fresh copy every night with the GitHub Action](docs/action.md)
 - [Settings: all answers, smaller copies, links, exceptions](docs/settings.md)
+- [The web interface](docs/web.md)
 - [All options and exit codes](docs/use.md)
 - [How accurate it is](docs/accuracy.md)
 

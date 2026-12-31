@@ -211,3 +211,21 @@ jobs:
           DBSNAG_TEST_SERVER: mysql://root:root@127.0.0.1:3306/mysql
       - run: npm run types && npm run build && npm audit
         working-directory: web
+
+  web-image:
+    name: The web image works
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f web/Dockerfile -t dbsnag-web .
+      - name: It starts, keeps its key, and starts again
+        run: |
+          for i in 1 2; do
+            docker run -d --name web -p 8080:8080 -v data:/data dbsnag-web
+            curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/up
+            curl -sf http://localhost:8080/setup | grep -q 'SignIn'
+            docker exec web cat /data/key > "key$i"
+            docker rm -f web
+          done
+          test -s key1 && cmp key1 key2
