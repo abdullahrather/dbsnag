@@ -119,6 +119,23 @@ final class FakeTest extends TestCase
         }
     }
 
+    public function test_numbers_stay_in_the_range_of_their_type(): void
+    {
+        $fake = self::fake();
+        foreach ([[100, 127], [128, 199], [30000, 32767], [32768, 39999]] as [$from, $to]) {
+            $made = array_map(static fn (int $i): string => $fake->number(Kind::Postcode, (string) $i), range($from, $to));
+
+            self::assertGreaterThanOrEqual($from, min($made));
+            self::assertLessThanOrEqual($to, max($made));
+            self::assertCount($to - $from + 1, array_unique($made));
+        }
+        $below = array_map(static fn (int $i): int => (int) $fake->number(Kind::Postcode, (string) $i), range(-128, -100));
+        self::assertGreaterThanOrEqual(-128, min($below));
+        self::assertCount(29, array_unique($below));
+        self::assertLessThanOrEqual('9223372036854775807', $fake->number(Kind::Phone, '9000000000000000000'));
+        self::assertMatchesRegularExpression('/^-4\d{5}\.50$/', $fake->number(Kind::Phone, '-412345.50'));
+    }
+
     public function test_nothing_stays_nothing(): void
     {
         foreach (Kind::cases() as $kind) {
