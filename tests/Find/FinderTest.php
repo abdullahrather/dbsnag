@@ -29,6 +29,13 @@ final class FinderTest extends DatabaseTestCase
         ));
     }
 
+    public function test_streets_are_known_by_their_content(): void
+    {
+        self::assertSame(['t.line1: street (likely)', 't.note: street (likely, inside)'], $this->find(
+            "CREATE TABLE t (line1 VARCHAR(90), note TEXT); INSERT INTO t VALUES ('Lindenweg 3', NULL), ('4 Mill Lane', 'bring it to Lindenweg 3 please'), ('Via Garibaldi 7', NULL)"
+        ));
+    }
+
     public function test_rare_data_inside_texts(): void
     {
         $scan = $this->scan("CREATE TABLE t (note TEXT); INSERT INTO t VALUES ('nothing'), ('write to a@example.org or call +49 151 23456789'), ('Marlene Falkenrath rang'), ('for Tobias Okonjo'), ('b@example.org')");
