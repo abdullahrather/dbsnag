@@ -38,6 +38,13 @@ final readonly class Report
         $text .= $scan->findings === []
             ? "No personal data found in $tables.\n"
             : 'Personal data in '.self::number($sure, 'place').' of '.$tables.', '.(count($scan->findings) - $sure)." more to look at.\n";
+        if ($scan->questions !== []) {
+            $text .= "\nOnly you can say whether these hold personal data:\n";
+            foreach ($scan->questions as $question) {
+                $text .= '  '.self::clean($question->table.'.'.$question->column.($question->path === null ? '' : " › $question->path").': '.$question->reason)."\n";
+            }
+            $text .= "\n";
+        }
         foreach ($scan->rows as $table => $rows) {
             if ($rows['read'] < $rows['all']) {
                 $text .= 'Of '.self::clean((string) $table).", {$rows['read']} of {$rows['all']} rows were looked at. --rows=0 looks at all of them.\n";

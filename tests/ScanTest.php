@@ -27,7 +27,21 @@ final class ScanTest extends DatabaseTestCase
 
             Personal data in 2 places of 2 tables, 0 more to look at.
 
+            Only you can say whether these hold personal data:
+              people.note: phone in some of the values, the others are unclear, such as "xxxx +99 999 99999999"
+
+
             TEXT, $out);
+    }
+
+    public function test_it_lists_what_a_person_has_to_judge(): void
+    {
+        $address = $this->create("CREATE TABLE t (a VARCHAR(20)); INSERT INTO t VALUES ('Qov 71')");
+
+        [, $out] = $this->scan(self::url($address));
+
+        self::assertStringContainsString("Only you can say whether these hold personal data:\n  t.a: nothing recognised, such as \"Xxx 99\"\n", $out);
+        self::assertStringNotContainsString('Qov', $out);
     }
 
     public function test_the_address_can_come_from_the_environment(): void

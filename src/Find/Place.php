@@ -29,7 +29,7 @@ final class Place
     private int $words = 0;
 
     /** @param Kind|null $named what the name says */
-    public function __construct(private readonly string $table, private readonly string $column, private readonly ?Kind $named) {}
+    public function __construct(private readonly string $table, private readonly string $column, private readonly ?Kind $named, private readonly Shape $shape) {}
 
     public function add(string $value): void
     {
@@ -38,6 +38,7 @@ final class Place
             return;
         }
         $this->count++;
+        $this->shape->add($value);
         $this->words += 1 + substr_count($value, ' ');
         if (count($this->different) < 10) {
             $this->different[hash('xxh128', $value)] = true;
@@ -65,6 +66,20 @@ final class Place
         foreach (array_keys($kinds) as $name) {
             $this->inside[$name] = ($this->inside[$name] ?? 0) + 1;
         }
+    }
+
+    /** For values that are no texts: no search in them, only a look at what they are */
+    public function see(string $value): void
+    {
+        $this->shape->add($value);
+    }
+
+    /** @param list<Finding> $findings what was found in this place */
+    public function question(?string $path, array $findings, bool $isPart): ?Question
+    {
+        $reason = $this->shape->question($findings, $isPart);
+
+        return $reason === null ? null : new Question($this->table, $this->column, $path, $reason);
     }
 
     /** @return list<Finding> */
