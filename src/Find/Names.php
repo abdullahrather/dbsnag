@@ -34,7 +34,7 @@ final class Names
             nationalinsurancenumber nino steuernummer steuernr steuerid steueridnr sozialversicherungsnummer svnummer svnr ausweisnummer ausweisnr personalausweis personalausweisnummer reisepass reisepassnummer krankenversicherungsnummer
             numerosecuritesociale dni nie nif codicefiscale bsn pesel cpf curp',
         Kind::Ip->value => 'ip ipaddress ipaddr remoteaddr remoteip clientip userip ipadresse adresseip direccionip ipadres',
-        Kind::Secret->value => 'password passwordhash passwd pwd pass userpass passphrase secret secretkey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
+        Kind::Secret->value => 'password passwordhash passwd pwd userpass dbpass smtppass adminpass loginpass passphrase secret secretkey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
             twofactorrecoverycodes passwort passworthash kennwort motdepasse mdp contrasena wachtwoord haslo senha',
     ];
 
@@ -69,7 +69,8 @@ final class Names
     public static function kind(Table $table, Column $column): ?Kind
     {
         $words = self::words($column->name);
-        $kind = self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
+        // Alone it is a password, but a boarding pass is none.
+        $kind = $words === ['pass'] ? Kind::Secret : self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
 
         return $kind !== null && self::fits($kind, $column->type) ? $kind : null;
     }

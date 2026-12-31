@@ -37,7 +37,7 @@ final class NamesTest extends TestCase
             'card number' => 'card_number creditCardNumber',
             'ID number' => 'ssn passport_no tax_id Steuernummer codice_fiscale',
             'IP address' => 'ip ip_address last_login_ip REMOTE_ADDR',
-            'password or key' => 'password password_hash user_pass remember_token api_key Passwort',
+            'password or key' => 'password password_hash pass user_pass remember_token api_key Passwort',
         ];
         foreach ($names as $kind => $columns) {
             foreach (explode(' ', $columns) as $column) {
@@ -63,7 +63,7 @@ final class NamesTest extends TestCase
     public static function notPersonal(): iterable
     {
         $names = 'id email_verified_at email_type phone_type email_template mail_subject mail_driver has_phone address_id city_id mac_address web_address macaddress email_hash password_changed_at token_count
-            product_name file_name filename hostname company_name role_name status title description country currency amount zipped order report import_path shipping_method tier';
+            product_name file_name filename hostname company_name role_name status title description country currency amount zipped order report import_path shipping_method tier boarding_pass pass_through';
         foreach (preg_split('/\s+/', $names) ?: [] as $column) {
             yield $column => [$column];
         }
