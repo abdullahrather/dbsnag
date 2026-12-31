@@ -21,7 +21,7 @@ final readonly class PostgresStructure
         $this->each("SELECT format('CREATE EXTENSION IF NOT EXISTS %I SCHEMA %I CASCADE', x.extname, n.nspname) AS sql FROM pg_extension x JOIN pg_namespace n ON n.oid = x.extnamespace WHERE x.extname <> 'plpgsql'", $this->try(...));
 
         // Types, functions and tables can need each other in any order. So try all, and those that failed once more, as long as that gets further.
-        $needed = [...$this->sequences(), ...$this->types(), ...$this->source->rows($this->tableSql())];
+        $needed = [...$this->collations(), ...$this->sequences(), ...$this->types(), ...$this->source->rows($this->tableSql())];
         $others = array_map(static fn (array $row): array => [...$row, 'isOptional' => '1'], $this->functions());
         $waiting = [...$needed, ...$others];
         do {
@@ -106,13 +106,63 @@ final readonly class PostgresStructure
         return [
             ...$leftOut,
             ...array_diff($this->labels($unchecked, true), $this->labels($unchecked)),
-            ...$this->labels("SELECT 'rule for rows ' || p.polname || ': it names accounts, which often don''t exist on the other server' AS label FROM pg_policy p ORDER BY 1"),
+            ...$this->policies(),
+            ...$this->labels("SELECT 'operator ' || o.oprname || ': dbsnag doesn''t copy operators' AS label FROM pg_operator o JOIN pg_namespace n ON n.oid = o.oprnamespace WHERE ".Postgres::OWN.' AND '.Postgres::noExtension('pg_operator', 'o.oid').' ORDER BY 1'),
+            ...$this->labels("SELECT 'text search ' || t.cfgname || ': dbsnag doesn''t copy its settings' AS label FROM pg_ts_config t JOIN pg_namespace n ON n.oid = t.cfgnamespace WHERE ".Postgres::OWN.' AND '.Postgres::noExtension('pg_ts_config', 't.oid').' ORDER BY 1'),
+            ...$this->labels("SELECT 'cast from ' || format_type(k.castsource, NULL) || ' to ' || format_type(k.casttarget, NULL) || ': dbsnag doesn''t copy casts' AS label FROM pg_cast k WHERE k.oid >= 16384 AND ".Postgres::noExtension('pg_cast', 'k.oid').' ORDER BY 1'),
             ...$this->labels("SELECT 'foreign table ' || c.relname || ': the copy would still use the real data' AS label FROM pg_class c WHERE c.relkind = 'f' ORDER BY 1"),
             ...$this->labels("SELECT 'large objects: dbsnag doesn''t copy them' AS label WHERE EXISTS (SELECT 1 FROM pg_largeobject_metadata)"),
             ...$this->labels("SELECT 'event trigger ' || evtname || ': a test copy shouldn''t start jobs by itself' AS label FROM pg_event_trigger v WHERE ".Postgres::noExtension('pg_event_trigger', 'v.oid').' ORDER BY 1'),
             ...$this->labels("SELECT 'rule ' || r.rulename || ': dbsnag doesn''t copy rules' AS label FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace WHERE r.rulename <> '_RETURN' AND ".Postgres::OWN.' ORDER BY 1'),
             ...$this->labels("SELECT 'function ' || p.proname || ': dbsnag doesn''t copy functions over several rows' AS label FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.prokind IN ('a', 'w') AND ".Postgres::OWN.' AND '.Postgres::noExtension('pg_proc', 'p.oid').' ORDER BY 1'),
         ];
+    }
+
+    /** @return list<array<string, string|null>> */
+    private function collations(): array
+    {
+        // The locale moved into other columns twice since version 13.
+        return $this->source->rows("SELECT format('CREATE COLLATION %I.%I (', n.nspname, l.collname) || CASE l.collprovider
+                    WHEN 'c' THEN format('LC_COLLATE = %L, LC_CTYPE = %L', l.collcollate, l.collctype)
+                    ELSE format('PROVIDER = %s, LOCALE = %L', CASE l.collprovider WHEN 'i' THEN 'icu' ELSE 'builtin' END, coalesce(to_jsonb(l)->>'colllocale', to_jsonb(l)->>'colliculocale', l.collcollate)) END
+                || coalesce(', RULES = ' || quote_literal(to_jsonb(l)->>'collicurules'), '') || CASE WHEN l.collisdeterministic THEN '' ELSE ', DETERMINISTIC = false' END || ')' AS sql
+            FROM pg_collation l JOIN pg_namespace n ON n.oid = l.collnamespace WHERE ".Postgres::OWN.' AND '.Postgres::noExtension('pg_collation', 'l.oid'));
+    }
+
+    /**
+     * Which rows an account may see. Without them, an application that relies on it would show too much.
+     *
+     * @return list<string> what was left out
+     */
+    private function policies(): array
+    {
+        $leftOut = $open = [];
+        foreach ($this->source->rows("SELECT c.oid, format('%s on %s', p.polname, c.relname) AS label, format('CREATE POLICY %I ON %I.%I AS %s FOR %s TO %s', p.polname, n.nspname, c.relname, CASE WHEN p.polpermissive THEN 'PERMISSIVE' ELSE 'RESTRICTIVE' END,
+                    CASE p.polcmd WHEN 'r' THEN 'SELECT' WHEN 'a' THEN 'INSERT' WHEN 'w' THEN 'UPDATE' WHEN 'd' THEN 'DELETE' ELSE 'ALL' END,
+                    (SELECT string_agg(CASE WHEN r = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(r)) END, ', ') FROM unnest(p.polroles) r))
+                || coalesce(' USING (' || pg_get_expr(p.polqual, p.polrelid) || ')', '') || coalesce(' WITH CHECK (' || pg_get_expr(p.polwithcheck, p.polrelid) || ')', '') AS sql
+            FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace ORDER BY c.relname, p.polname") as $row) {
+            $reason = $this->try((string) $row['sql']);
+            if ($reason !== null) {
+                $leftOut[] = "rule for rows {$row['label']}: $reason";
+                $open[(string) $row['oid']] = true;
+            }
+        }
+        // The search for real values at the end has to see every row.
+        $seesAll = $this->target->rows('SELECT (rolsuper OR rolbypassrls)::int AS yes FROM pg_roles WHERE rolname = current_user') === [['yes' => '1']];
+        foreach ($this->source->rows("SELECT c.oid, c.relname AS name, format('ALTER TABLE %I.%I ', n.nspname, c.relname) AS sql, c.relforcerowsecurity::int AS forced FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relrowsecurity ORDER BY c.relname") as $row) {
+            if (isset($open[(string) $row['oid']])) {
+                continue; // Nobody would see a single row then.
+            }
+            $this->target->run($row['sql'].'ENABLE ROW LEVEL SECURITY');
+            if ($row['forced'] === '1' && $seesAll) {
+                $this->target->run($row['sql'].'FORCE ROW LEVEL SECURITY');
+            } elseif ($row['forced'] === '1') {
+                $leftOut[] = "rules for rows on {$row['name']} also for its owner: this account couldn't check the copy then";
+            }
+        }
+
+        return $leftOut;
     }
 
     /** @return list<array<string, string|null>> */
@@ -149,7 +199,7 @@ final readonly class PostgresStructure
 
     private function tableSql(): string
     {
-        return "SELECT format('CREATE TABLE %I.%I (', n.nspname, c.relname) || coalesce((
+        return "SELECT format('CREATE %sTABLE %I.%I (', CASE c.relpersistence WHEN 'u' THEN 'UNLOGGED ' ELSE '' END, n.nspname, c.relname) || coalesce((
                 SELECT string_agg(format('%I %s', a.attname, format_type(a.atttypid, a.atttypmod))
                     || CASE WHEN a.attcollation NOT IN (0, t.typcollation) THEN (SELECT format(' COLLATE %I.%I', cn.nspname, co.collname) FROM pg_collation co JOIN pg_namespace cn ON cn.oid = co.collnamespace WHERE co.oid = a.attcollation) ELSE '' END
                     || CASE WHEN a.attidentity <> '' THEN format(' GENERATED %s AS IDENTITY (', CASE a.attidentity WHEN 'a' THEN 'ALWAYS' ELSE 'BY DEFAULT' END) || (
@@ -170,7 +220,7 @@ final readonly class PostgresStructure
         $this->each("WITH RECURSIVE part AS (
                 SELECT i.inhrelid AS oid, i.inhparent AS parent, 1 AS depth FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhparent WHERE c.relkind = 'p' AND NOT c.relispartition
                 UNION ALL SELECT i.inhrelid, i.inhparent, part.depth + 1 FROM pg_inherits i JOIN part ON part.oid = i.inhparent)
-            SELECT format('CREATE TABLE %I.%I PARTITION OF %I.%I ', n.nspname, c.relname, pn.nspname, p.relname) || pg_get_expr(c.relpartbound, c.oid) || CASE WHEN c.relkind = 'p' THEN ' PARTITION BY ' || pg_get_partkeydef(c.oid) ELSE '' END AS sql
+            SELECT format('CREATE %sTABLE %I.%I PARTITION OF %I.%I ', CASE c.relpersistence WHEN 'u' THEN 'UNLOGGED ' ELSE '' END, n.nspname, c.relname, pn.nspname, p.relname) || pg_get_expr(c.relpartbound, c.oid) || CASE WHEN c.relkind = 'p' THEN ' PARTITION BY ' || pg_get_partkeydef(c.oid) ELSE '' END AS sql
             FROM part JOIN pg_class c ON c.oid = part.oid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_class p ON p.oid = part.parent JOIN pg_namespace pn ON pn.oid = p.relnamespace
             WHERE c.relkind IN ('r', 'p') ORDER BY part.depth, c.oid", $this->target->run(...));
     }
