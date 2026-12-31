@@ -47,14 +47,14 @@ final class Place
             return;
         }
         if (strlen($value) <= self::NAME_LENGTH) {
-            foreach ([Kind::FullName->value => People::isFull(...), Kind::FirstName->value => People::isFirst(...), Kind::LastName->value => People::isLast(...)] as $name => $is) {
+            foreach ([Kind::FullName->value => People::isFull(...), Kind::FirstName->value => People::isFirst(...), Kind::LastName->value => People::isLast(...), Kind::Street->value => Streets::is(...)] as $name => $is) {
                 if ($is($value)) {
                     $this->whole[$name] = ($this->whole[$name] ?? 0) + 1;
                 }
             }
         }
         $kinds = [];
-        foreach ([...Patterns::in($value), ...People::in($value)] as $hit) {
+        foreach ([...Patterns::in($value), ...People::in($value), ...Streets::in($value)] as $hit) {
             $kinds[$hit->kind->value] = true;
         }
         foreach (array_keys($kinds) as $name) {
@@ -85,16 +85,16 @@ final class Place
             return [$make($this->named, ...$this->byName($this->named))];
         }
         // One or two values that happen to be names, such as a status "Max", say nothing about a column.
-        foreach (count($this->different) < 3 ? [] : [[Kind::FullName, 0.4], [Kind::FirstName, 0.6], [Kind::LastName, 0.5]] as [$kind, $least]) {
+        foreach (count($this->different) < 3 ? [] : [[Kind::Street, 0.4], [Kind::FullName, 0.4], [Kind::FirstName, 0.6], [Kind::LastName, 0.5]] as [$kind, $least]) {
             if ($this->share($kind) >= $least) {
                 return [$make($kind, Certainty::Likely, $this->percent($this->share($kind)).' of the values look like it')];
             }
         }
 
         $findings = [];
-        foreach ([Kind::Email, Kind::Iban, Kind::Card, Kind::Phone, Kind::Ip, Kind::FullName] as $kind) {
+        foreach ([Kind::Email, Kind::Iban, Kind::Card, Kind::Phone, Kind::Ip, Kind::Street, Kind::FullName] as $kind) {
             // The few values that are one as a whole stand among others, so they count here too.
-            $number = ($this->inside[$kind->value] ?? 0) + ($kind === Kind::FullName ? 0 : $this->whole[$kind->value] ?? 0);
+            $number = ($this->inside[$kind->value] ?? 0) + (in_array($kind, [Kind::FullName, Kind::Street], true) ? 0 : $this->whole[$kind->value] ?? 0);
             if ($number > 0) {
                 $findings[] = $make($kind, match ($kind) {
                     Kind::Email, Kind::Iban, Kind::Card => Certainty::Sure,
