@@ -7,11 +7,14 @@ namespace Dbsnag\Tests\Replace;
 use Dbsnag\Copier;
 use Dbsnag\Database;
 use Dbsnag\Find\Finder;
+use Dbsnag\Problem;
 use Dbsnag\Replace\Fake;
 use Dbsnag\Replace\Key;
 use Dbsnag\Replace\Replacer;
 use Dbsnag\Schema;
+use Dbsnag\Settings;
 use Dbsnag\Tests\DatabaseTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ReplacerTest extends DatabaseTestCase
 {
@@ -63,12 +66,48 @@ final class ReplacerTest extends DatabaseTestCase
         self::assertStringNotContainsString('23456789', $row['note'].$row['data']);
     }
 
-    private function copy(string $sql, int $rows = 10_000): Database
+    public function test_it_does_what_a_person_said(): void
+    {
+        $row = $this->copy("CREATE TABLE t (id INT PRIMARY KEY, home VARCHAR(40), born DATE, reach BIGINT, code VARCHAR(40), remark VARCHAR(90), photo BLOB, scan BLOB NOT NULL, email VARCHAR(60), data JSON);
+            INSERT INTO t VALUES (1, 'Qovstad', '1983-03-16', 7712345678, 'Qov 7', 'ask z@firma.de', X'FFD8', X'FFD8', 'z@firma.de', '{\"home\": \"Qovstad\", \"code\": \"Qov 7\", \"remark\": \"ask z@firma.de\", \"photo\": \"Qov\", \"size\": 5}')", settings: '{"tables": {
+                "t": {"home": "city", "born": "birthday", "reach": "phone", "code": "keep", "remark": "text", "photo": "empty", "email": "keep", "data": {"home": "city", "code": "keep", "remark": "text", "photo": "empty"}},
+                "*": {"scan": "empty"}}}')->rows('SELECT * FROM t')[0];
+        $data = (array) json_decode((string) $row['data'], true);
+
+        self::assertStringNotContainsString('Qovstad', $row['home'].$row['data']);
+        self::assertSame($row['home'], $data['home'], 'The same town stays the same everywhere.');
+        self::assertNotSame('1983-03-16', $row['born']);
+        self::assertNotSame('7712345678', $row['reach']);
+        self::assertSame(['Qov 7', null, '', 'z@firma.de'], [$row['code'], $row['photo'], $row['scan'], $row['email']]);
+        self::assertStringStartsWith('ask ', (string) $row['remark']);
+        self::assertStringNotContainsString('firma.de', $row['remark'].$row['data']);
+        self::assertSame(['Qov 7', '', 5], [$data['code'], $data['photo'], $data['size']]);
+    }
+
+    #[DataProvider('contradictions')]
+    public function test_settings_that_can_not_be_followed_are_explained(string $settings, string $message): void
+    {
+        $this->expectException(Problem::class);
+        $this->expectExceptionMessage($message);
+        $this->copy('CREATE TABLE a (id INT PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE, born DATE NOT NULL); CREATE TABLE b (username VARCHAR(20), FOREIGN KEY (username) REFERENCES a(code))', settings: '{"tables": {"a": '.$settings.'}}');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function contradictions(): iterable
+    {
+        yield 'a town instead of a date' => ['{"born": "city"}', 'The settings say "city" for a.born, but it holds values of the type date. It can be: keep.'];
+        yield 'no value where one is needed' => ['{"born": "empty"}', 'The settings say "empty" for a.born, but the column needs a value.'];
+        yield 'the same value twice in a unique column' => ['{"code": "empty"}', 'The settings say "empty" for a.code'];
+        yield 'linked columns' => ['{"code": "keep"}', 'The settings say to keep a.code, but b.username, which is linked to it, gets replaced.'];
+    }
+
+    private function copy(string $sql, int $rows = 10_000, string $settings = '{"tables": {}}'): Database
     {
         $source = Database::source($this->create($sql));
         $target = Database::target($this->create());
         $schema = Schema::of($source);
-        $replacer = new Replacer($schema, (new Finder($source, $rows))->scan($schema), new Fake(new Key('test')));
+        $said = Settings::parse($settings);
+        $replacer = new Replacer($schema, $said->apply((new Finder($source, $rows))->scan($schema)), new Fake(new Key('test')), $said);
         $replacer->learn($source);
         (new Copier($source, $target, $replacer->row(...)))->copy($schema);
 
