@@ -72,4 +72,9 @@ final class PatternsTest extends TestCase
             self::assertLessThan(2, (hrtime(true) - $start) / 1e9, "\"$piece\" took too long.");
         }
     }
+
+    public function test_words_behind_a_bank_account_do_not_belong_to_it(): void
+    {
+        self::assertSame(['GB82WEST12345698765432', 'DE89 3704 0044 0532 0130 00'], array_map(static fn (Hit $hit): string => $hit->text, Patterns::in('from GB82WEST12345698765432 may be paid to DE89 3704 0044 0532 0130 00 or later')));
+    }
 }

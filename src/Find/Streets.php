@@ -15,7 +15,7 @@ final class Streets
 
     private const string LINK = "(?:de|del|della|des|du|da|do|dos|la|le|las|los|l'|von|van|der|den|dem)";
 
-    private const string ENGLISH = '(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Drive|Dr|Way|Court|Ct|Boulevard|Blvd|Close|Place|Pl|Square|Sq|Terrace|Crescent|Gardens|Grove|Hill|Row)';
+    private const string ENGLISH = '(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Drive|Dr|Way|Court|Ct|Boulevard|Blvd|Close|Place|Pl|Square|Sq|Terrace|Crescent|Gardens|Grove|Hill|Row|Manor|Mews|Park|Walk|View|Vale|Green|Gate|Parkway|Pkwy|Circle|Cir|Trail|Highway|Hwy|Path|Ridge|Loop|Quay|Wharf)';
 
     /** The ones that mean nothing else. "Python Drive 3" and "Chapter Court 2" are no streets. */
     private const string ENGLISH_ONLY = '(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Boulevard|Blvd|Terrace|Crescent)';
