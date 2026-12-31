@@ -13,6 +13,7 @@ final readonly class Database
 {
     /** Errors whose quoted parts are names of accounts, databases, tables, columns or settings */
     private const array NAMES_ONLY = [1044, 1045, 1049, 1050, 1051, 1054, 1142, 1143, 1146, 1227, 1290, 1305, 1356, 1792, 1836, 2002, 2005, 2006];
+
     /** Without this, dates such as 0000-00-00 can't be copied, and a row with the number 0 would get a new one. */
     public const string SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
 
