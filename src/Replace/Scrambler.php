@@ -22,10 +22,10 @@ final readonly class Scrambler
         $halves = [[], []];
         $layout = '';
         foreach ($characters as $i => $character) {
-            [$first, $size] = self::alphabet($character);
-            $layout .= $first === null ? $character : $first;
-            if ($first !== null) {
-                $halves[count($halves[0]) > count($halves[1]) ? 1 : 0][$i] = [ord($first), $size];
+            $alphabet = self::alphabet($character);
+            $layout .= $alphabet === null ? $character : $alphabet[0];
+            if ($alphabet !== null) {
+                $halves[count($halves[0]) > count($halves[1]) ? 1 : 0][$i] = $alphabet;
             }
         }
         for ($round = 0; $round < self::ROUNDS; $round++) {
@@ -37,23 +37,24 @@ final readonly class Scrambler
             // Two bytes for each character, so that no letter is much more likely than the others.
             $moves = $this->key->bytes("scramble $purpose $round", "$layout\0$other", 2 * count($half));
             $n = 0;
-            foreach ($half as $i => [$first, $size]) {
+            foreach ($half as $i => $alphabet) {
                 $move = 256 * ord($moves[$n++]) + ord($moves[$n++]);
-                $characters[$i] = chr($first + (ord($characters[$i]) - $first + $move) % $size);
+                $characters[$i] = $alphabet[((int) strpos($alphabet, $characters[$i]) + $move) % strlen($alphabet)];
             }
         }
 
         return implode('', $characters);
     }
 
-    /** @return array{string|null, int} the first character of its kind, and how many there are */
-    private static function alphabet(string $character): array
+    /** @return non-empty-string|null all characters of the same kind */
+    private static function alphabet(string $character): ?string
     {
-        return match (true) {
-            $character >= '0' && $character <= '9' => ['0', 10],
-            $character >= 'a' && $character <= 'z' => ['a', 26],
-            $character >= 'A' && $character <= 'Z' => ['A', 26],
-            default => [null, 0],
-        };
+        foreach (['0123456789', 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as $alphabet) {
+            if ($character !== '' && str_contains($alphabet, $character)) {
+                return $alphabet;
+            }
+        }
+
+        return null;
     }
 }
