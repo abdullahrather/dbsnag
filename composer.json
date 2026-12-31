@@ -7,6 +7,7 @@
     "authors": [{"name": "Abdullah Rather", "homepage": "https://abdullahrather.com"}],
     "require": {
         "php": "^8.3",
+        "ext-ctype": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
         "ext-pdo": "*",
