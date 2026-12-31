@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dbsnag\Tests;
 
 use Dbsnag\Address;
+use Dbsnag\Cli;
 use Dbsnag\Database;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,23 @@ abstract class DatabaseTestCase extends TestCase
         }
 
         return new Address($this->address->host, $this->address->port, $name, $this->address->user, $this->address->password);
+    }
+
+    protected static function url(Address $address): string
+    {
+        return 'mysql://'.rawurlencode($address->user).':'.rawurlencode($address->password)."@$address->host:$address->port/$address->database";
+    }
+
+    /** @return array{int, string, string} exit code, output, errors */
+    protected function cli(string ...$arguments): array
+    {
+        $out = fopen('php://memory', 'w+');
+        $err = fopen('php://memory', 'w+');
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+        $code = (new Cli($out, $err))->run(array_values($arguments));
+
+        return [$code, (string) stream_get_contents($out, offset: 0), (string) stream_get_contents($err, offset: 0)];
     }
 
     protected function is_mariadb(): bool

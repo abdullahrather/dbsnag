@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dbsnag\Tests;
+
+use Dbsnag\Database;
+
+final class CopyTest extends DatabaseTestCase
+{
+    protected function tearDown(): void
+    {
+        putenv('DBSNAG_FROM');
+        putenv('DBSNAG_TO');
+        parent::tearDown();
+    }
+
+    public function test_it_makes_a_copy_with_made_up_people(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, email VARCHAR(90)); CREATE VIEW mails AS SELECT email FROM people;
+            INSERT INTO people VALUES (1, 'marlene@firma.de'), (2, 'tobias@firma.de')");
+        $to = $this->create();
+
+        [$code, $out, $err] = $this->cli('copy', self::url($from), self::url($to));
+
+        self::assertSame([0, ''], [$code, $err]);
+        self::assertStringContainsString('email  email  sure', $out);
+        self::assertStringContainsString('  people: 2 rows', $out);
+        self::assertStringNotContainsString('firma.de', $out);
+        self::assertStringNotContainsString('@example.', $out);
+        $copied = array_column(Database::target($to)->rows('SELECT email FROM mails'), 'email');
+        self::assertCount(2, preg_grep('/@example\.(com|net|org)$/', $copied) ?: []);
+        self::assertSame(['marlene@firma.de', 'tobias@firma.de'], array_column(Database::source($from)->rows('SELECT email FROM people ORDER BY id'), 'email'));
+    }
+
+    public function test_every_copy_is_made_up_anew(): void
+    {
+        putenv('DBSNAG_FROM='.self::url($this->create("CREATE TABLE people (email VARCHAR(90)); INSERT INTO people VALUES ('marlene@firma.de')")));
+        $made = [];
+        foreach ([1, 2] as $i) {
+            $to = $this->create();
+            putenv('DBSNAG_TO='.self::url($to));
+            self::assertSame(0, $this->cli('copy')[0]);
+            $made[] = Database::target($to)->rows('SELECT email FROM people')[0]['email'];
+        }
+
+        self::assertNotSame($made[0], $made[1]);
+    }
+
+    public function test_it_writes_only_into_an_empty_database(): void
+    {
+        $from = $this->create("CREATE TABLE people (email VARCHAR(90)); INSERT INTO people VALUES ('marlene@firma.de')");
+
+        foreach ([$from, $this->create('CREATE TABLE precious (id INT)')] as $to) {
+            [$code, $out, $err] = $this->cli('copy', self::url($from), self::url($to));
+
+            self::assertSame([2, ''], [$code, $out]);
+            self::assertStringContainsString("isn't empty", $err);
+        }
+        self::assertSame('marlene@firma.de', Database::source($from)->rows('SELECT email FROM people')[0]['email']);
+    }
+
+    public function test_it_needs_both_addresses(): void
+    {
+        $from = self::url($this->create());
+
+        self::assertStringContainsString('set DBSNAG_TO', $this->cli('copy', $from)[2]);
+        self::assertStringContainsString('two addresses', $this->cli('copy', $from, $from, $from)[2]);
+    }
+}

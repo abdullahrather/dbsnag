@@ -53,7 +53,7 @@ final readonly class Report
     }
 
     /** Names come from the database and could steer the terminal. */
-    private static function clean(string $name): string
+    public static function clean(string $name): string
     {
         return (string) preg_replace('/[\p{Cc}\p{Cf}]/u', '?', mb_scrub($name));
     }
