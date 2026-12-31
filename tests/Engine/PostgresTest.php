@@ -10,6 +10,7 @@ use Dbsnag\Copier;
 use Dbsnag\Database;
 use Dbsnag\Problem;
 use Dbsnag\Schema;
+use Dbsnag\Settings;
 use Dbsnag\Tests\PostgresTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -248,5 +249,17 @@ final class PostgresTest extends PostgresTestCase
             INSERT INTO people SELECT gen_random_uuid() FROM generate_series(1, 20); INSERT INTO orders SELECT row_number() OVER (), NULL, id FROM people'));
 
         self::assertSame(['orders.people_id' => 'people.id'], (new Links($source))->guess(Schema::of($source)));
+    }
+
+    public function test_links_into_other_schemas_are_found_and_kept(): void
+    {
+        $source = Database::source($this->create('CREATE SCHEMA crm; CREATE TABLE crm.people (id int PRIMARY KEY); CREATE TABLE crm.orders (id int PRIMARY KEY, people_id int, number text); CREATE UNIQUE INDEX ON crm.orders (lower(number));
+            INSERT INTO crm.people VALUES (1), (2); INSERT INTO crm.orders VALUES (1, 1), (2, 2)'));
+        $schema = Schema::of($source);
+
+        self::assertSame(['crm.orders.people_id' => 'crm.people.id'], (new Links($source))->guess($schema));
+        $orders = Settings::parse('{"links": {"crm.orders.people_id": "crm.people.id"}}')->link($schema)->tables['crm.orders'];
+        self::assertSame('crm.people', $orders->foreignKeys[0]->otherTable);
+        self::assertSame(['number'], $orders->different);
     }
 }

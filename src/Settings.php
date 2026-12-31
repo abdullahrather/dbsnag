@@ -116,7 +116,7 @@ final readonly class Settings
                 }
             }
             $table = $tables[$places[$from][0]->name];
-            $tables[$table->name] = new Table($table->name, $table->columns, $table->primaryKey, $table->uniqueKeys, [...$table->foreignKeys, new ForeignKey('', [$places[$from][1]->name], $places[$to][0]->name, [$places[$to][1]->name], false)]);
+            $tables[$table->name] = new Table($table->name, $table->columns, $table->primaryKey, $table->uniqueKeys, [...$table->foreignKeys, new ForeignKey('', [$places[$from][1]->name], $places[$to][0]->name, [$places[$to][1]->name], false)], $table->different);
         }
 
         return new Schema($tables, $schema->views);

@@ -60,7 +60,7 @@ final readonly class Links
                 continue;
             }
             $key = $table->columns[$table->primaryKey[0]];
-            $words = explode('_', self::plain($table->name));
+            $words = explode('_', self::plain(self::own($table)));
             // wp_posts is also called posts, and one of them is a post.
             $names = [];
             for ($i = 0; $i < count($words); $i++) {
@@ -93,7 +93,7 @@ final readonly class Links
             $names[] = implode('', array_slice($words, $i));
         }
         if (in_array(implode('', $words), ['parentid', 'parent'], true) && count($table->primaryKey) === 1) {
-            $own = explode('_', self::plain($table->name));
+            $own = explode('_', self::plain(self::own($table)));
             $names[] = $own[count($own) - 1].'id';
         }
 
@@ -109,6 +109,12 @@ final readonly class Links
             str_ends_with($name, 's') => [substr($name, 0, -1)],
             default => [],
         };
+    }
+
+    /** The name without the schema of PostgreSQL: crm.people are people. */
+    private static function own(Table $table): string
+    {
+        return substr($table->name, (int) strrpos(".$table->name", '.'));
     }
 
     private static function plain(string $name): string
