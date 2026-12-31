@@ -17,14 +17,30 @@ final class Texts
     /** Shorter ones, such as "Al" or "Max", are too often other words. */
     private const int NAME_LENGTH = 4;
 
+    /** Logins that are also words of applications. Replacing them would change rights and settings. */
+    private const array ROLES = ['admin', 'administrator', 'author', 'client', 'contributor', 'customer', 'default', 'demo', 'editor', 'employee', 'guest', 'manager', 'member', 'moderator', 'operator', 'owner', 'public', 'root', 'staff', 'student', 'subscriber', 'supervisor', 'support', 'system', 'teacher', 'test', 'user', 'webmaster'];
+
+    /** So many logins are kept, which takes about 20 MB. */
+    private const int LOGINS = 500_000;
+
     /** @var array<string, Kind> names in small letters */
     private array $known = [];
 
+    /** @var array<int, true> logins, as numbers made from them */
+    private array $logins = [];
+
     public function __construct(private readonly Fake $fake) {}
 
-    /** Learns a name that a column holds, so it is found in texts even when it is an unusual one. */
+    /** Learns a name or login that a column holds, so it is found in texts even when it is an unusual one. */
     public function learn(Kind $kind, string $name): void
     {
+        if ($kind === Kind::Username) {
+            if (mb_strlen($name) >= self::NAME_LENGTH && count($this->logins) < self::LOGINS && ! in_array(strtolower($name), self::ROLES, true)) {
+                $this->logins[self::number($name)] = true;
+            }
+
+            return;
+        }
         preg_match_all('/\p{Lu}[\p{L}\p{M}]+/u', $name, $words);
         foreach ($words[0] as $i => $word) {
             if (mb_strlen($word) < self::NAME_LENGTH) {
@@ -38,6 +54,10 @@ final class Texts
     /** @param list<Kind> $kinds what is known to stand in this column, so that unusual spellings of it count too */
     public function replace(string $text, array $kinds = []): string
     {
+        // Many applications keep a login a second time, such as WordPress as the nickname.
+        if ($this->logins !== [] && isset($this->logins[self::number($text)])) {
+            return $this->fake->value(Kind::Username, $text);
+        }
         $new = '';
         $done = 0;
         foreach ($this->hits($text, $kinds) as $hit) {
@@ -49,6 +69,14 @@ final class Texts
         }
 
         return $new.substr($text, $done);
+    }
+
+    private static function number(string $login): int
+    {
+        /** @var array{1: int} $parts */
+        $parts = unpack('J', hash('xxh3', $login, true));
+
+        return $parts[1];
     }
 
     /**

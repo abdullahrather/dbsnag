@@ -175,7 +175,7 @@ final class Replacer
             $names = [];
             foreach ($this->plan[$table->name] ?? [] as $column => $paths) {
                 $kind = $paths[''] ?? null;
-                if ($kind === Kind::FirstName || $kind === Kind::LastName || $kind === Kind::FullName) {
+                if (in_array($kind, [Kind::FirstName, Kind::LastName, Kind::FullName, Kind::Username], true)) {
                     $names[$column] = $kind;
                 }
             }
