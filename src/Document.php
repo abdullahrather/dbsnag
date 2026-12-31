@@ -18,7 +18,7 @@ final readonly class Document
         *{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:64rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
         h1{font-size:1.75rem;line-height:1.2;margin:0 0 .25rem}h2{font-size:1.125rem;margin:2.5rem 0 .75rem}p{margin:.25rem 0}.soft{color:var(--soft)}.clean{color:var(--teal)}.left{color:var(--bad)}.open{color:var(--ask)}
         .wide{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:.75rem}table{border-collapse:collapse;width:100%;font-size:.9375rem}
-        th,td{text-align:left;vertical-align:top;padding:.6rem .9rem;border-top:1px solid var(--line)}thead th{border-top:0;color:var(--soft);font-weight:500}tbody th{font-weight:600}td.number{text-align:right;font-variant-numeric:tabular-nums}
+        th,td{text-align:left;vertical-align:top;padding:.6rem .9rem;border-top:1px solid var(--line)}thead th{border-top:0;color:var(--soft);font-weight:500}tbody th{font-weight:600}td.number,th.number{text-align:right;font-variant-numeric:tabular-nums}
         CSS;
 
     /** @param array<string, mixed> $data */
@@ -90,7 +90,11 @@ final readonly class Document
         if (! is_array($rows) || $rows === []) {
             return '';
         }
-        $body = '';
+        $body = $head = '';
+        foreach ($columns as $column => $label) {
+            $first = $rows[array_key_first($rows)];
+            $head .= '<th scope="col"'.(is_array($first) && is_int($first[$column] ?? null) ? ' class="number"' : '').">$label</th>";
+        }
         foreach ($rows as $row) {
             $body .= '<tr>';
             foreach (array_keys($columns) as $i => $column) {
@@ -101,7 +105,7 @@ final readonly class Document
             $body .= '</tr>';
         }
 
-        return "<h2>$title</h2><div class=\"wide\" tabindex=\"0\" role=\"region\" aria-label=\"$title\"><table><thead><tr><th scope=\"col\">".implode('</th><th scope="col">', $columns)."</th></tr></thead><tbody>$body</tbody></table></div>";
+        return "<h2>$title</h2><div class=\"wide\" tabindex=\"0\" role=\"region\" aria-label=\"$title\"><table><thead><tr>$head</tr></thead><tbody>$body</tbody></table></div>";
     }
 
     private static function text(mixed $value): string

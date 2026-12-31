@@ -22,7 +22,7 @@ jobs:
         options: --health-cmd "mysqladmin ping -h127.0.0.1 -proot" --health-interval 3s --health-retries 40
     steps:
       - uses: actions/checkout@v7
-      - uses: abdullahrather/dbsnag@v0
+      - uses: abdullahrather/dbsnag@v1
         with:
           from: ${{ secrets.DBSNAG_FROM }}
           to: mysql://root:root@127.0.0.1:3307/shop_test
