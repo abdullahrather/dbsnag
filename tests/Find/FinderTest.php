@@ -130,6 +130,7 @@ final class FinderTest extends DatabaseTestCase
         yield 'empty' => ['zz VARCHAR(40)', "''", null];
         yield 'replaced anyway' => ['city VARCHAR(40)', "CONCAT('Qov Ülk', n)", null];
         yield 'worked out from others' => ['zz VARCHAR(40) AS (CONCAT(\'Qov Ülk\', id)) STORED', '', null];
+        yield 'values that contradict the name' => ['birth_remark VARCHAR(40)', "CONCAT('Qov Ülk', n)", 'may be birthday: the name says so, but the values don\'t look like it, such as "Xxx Xxx9"'];
         yield 'fields of JSON' => ['zz JSON', "JSON_OBJECT('a', n, 'b', CONCAT('Qov', n))", '[b] nothing recognised, such as "Xxx9"'];
         yield 'names in some of the values' => ['zz VARCHAR(40)', "IF(n < 9, 'Marlene Falkenrath', CONCAT('Qov Ülk', n))", 'full name in some of the values, the others are unclear, such as "Xxxxxxx Xxxxxxxxxx"'];
     }

@@ -69,6 +69,10 @@ final readonly class Fake
             Kind::Secret => $this->secret($value),
             Kind::Postcode, Kind::IdNumber => $this->scrambler->scramble($kind->value, $value),
         };
+        // By chance, a short value can turn into itself. Unique ones may not be changed on their own, or two could become the same.
+        for ($i = 0; $fake === $value && ! $unique && $i < 9 && preg_match('/[1-9\p{L}]/u', $value) === 1; $i++) {
+            $fake = $this->scrambler->scramble("$kind->value again $i", $value);
+        }
         if ($unique && in_array($kind, [Kind::FirstName, Kind::LastName, Kind::FullName, Kind::Street, Kind::City], true)) {
             return self::cut($fake.' '.$this->tag($value), $length, 10);
         }
@@ -213,7 +217,7 @@ final readonly class Fake
     /** Up to half a year earlier or later, so ages stay about right. */
     private function birthday(string $value): string
     {
-        if (preg_match('/[1-9]/', $value) !== 1) {
+        if (preg_match('/^\P{L}*$/u', $value) === 1 && preg_match('/[1-9]/', $value) !== 1) {
             return $value; // 0000-00-00 is no birthday
         }
         foreach (['Y-m-d' => '/^\d{4}-\d\d-\d\d/', 'd.m.Y' => '/^\d\d\.\d\d\.\d{4}/', 'd/m/Y' => '#^\d\d/\d\d/\d{4}#', 'm/d/Y' => '#^\d\d/\d\d/\d{4}#', 'Ymd' => '/^(?:19|20)\d{6}$/'] as $form => $pattern) {
