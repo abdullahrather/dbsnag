@@ -100,6 +100,28 @@ final class CopyTest extends DatabaseTestCase
         self::assertSame(['2', '3'], array_column(Database::target($to)->rows('SELECT id FROM orders ORDER BY id'), 'id'));
     }
 
+    public function test_a_smaller_copy_waits_until_links_without_a_foreign_key_are_confirmed(): void
+    {
+        $from = $this->create('CREATE TABLE people (id INT PRIMARY KEY); CREATE TABLE orders (id INT PRIMARY KEY, person_id INT, people_id INT); INSERT INTO people VALUES (1), (2); INSERT INTO orders VALUES (1, 0, 1), (2, 0, 2), (3, 0, 0)');
+        $to = $this->create();
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        try {
+            file_put_contents($file, '{"rows": {"people": "id = 2"}}');
+            [$code, $out, $err] = $this->cli('copy', "--settings=$file", self::url($from), self::url($to));
+            self::assertSame(2, $code);
+            self::assertStringContainsString("write \"no\":\n  orders.people_id -> people.id\n", $out);
+            self::assertStringContainsString('Nothing was copied', $err);
+
+            $this->cli('scan', "--settings=$file", '--save', self::url($from));
+            file_put_contents($file, str_replace('? ', '', (string) file_get_contents($file)));
+            self::assertSame(0, $this->cli('copy', "--settings=$file", self::url($from), self::url($to))[0]);
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame(['2'], array_column(Database::target($to)->rows('SELECT id FROM orders ORDER BY id'), 'id'));
+    }
+
     public function test_it_needs_both_addresses(): void
     {
         $from = self::url($this->create());
