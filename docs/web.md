@@ -6,7 +6,7 @@ docker run -d --name dbsnag --restart unless-stopped -p 127.0.0.1:8080:8080 -v d
 
 Open http://localhost:8080 and make your account. It is the only one: whoever opens the page first gets it, so do that right away.
 
-1. **Add a database:** the real one, and an empty one for the copy. Both are tried before they are saved.
+1. **Add a database:** the real one, and an empty one for the copy, both MySQL or MariaDB or both PostgreSQL. Both addresses are tried before they are saved.
 2. **Look for personal data**, and answer the questions about columns dbsnag can't judge.
 3. **Make the copy.** You see at the end whether a real value is left in it. Later copies replace the earlier one, [as with `--replace`](use.md#the-same-copy-every-night).
 

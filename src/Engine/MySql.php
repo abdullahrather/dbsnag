@@ -36,12 +36,17 @@ final readonly class MySql implements Engine
         if (! extension_loaded('pdo_mysql')) {
             throw new Problem('For MySQL and MariaDB, PHP needs the extension pdo_mysql.');
         }
-        $pdo = new PDO(
-            sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $address->host, $address->port, $address->database),
-            $address->user,
-            $address->password,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => true, PDO::ATTR_STRINGIFY_FETCHES => true, PDO::ATTR_TIMEOUT => 10, PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false],
-        );
+        try {
+            $pdo = new PDO(
+                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $address->host, $address->port, $address->database),
+                $address->user,
+                $address->password,
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => true, PDO::ATTR_STRINGIFY_FETCHES => true, PDO::ATTR_TIMEOUT => 10, PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false],
+            );
+        } catch (PDOException $e) {
+            // It waits for a greeting that only MySQL sends.
+            throw ($e->errorInfo[1] ?? null) === 2006 ? new Problem("$address doesn't answer like MySQL. If it is PostgreSQL, the address starts with postgres://.") : $e;
+        }
         // The same time zone on both sides, or times would move.
         $pdo->exec("SET SESSION sql_mode = '".self::SQL_MODE."', SESSION time_zone = '+00:00'");
 

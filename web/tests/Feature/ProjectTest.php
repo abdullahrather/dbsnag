@@ -33,11 +33,11 @@ final class ProjectTest extends DatabaseTestCase
         $this->signIn();
         [$source, $target] = [$this->database(), $this->database()];
 
-        $this->post('/projects', ['name' => 'Shop', 'source' => $source, 'target' => [...$target, 'password' => 'wrong']])->assertSessionHasErrors('target.host');
-        $this->post('/projects', ['name' => 'Shop', 'source' => $source, 'target' => $this->database('CREATE TABLE precious (id INT)')])->assertSessionHasErrors('target.host');
+        $this->post('/projects', ['name' => 'Shop', 'kind' => 'mysql', 'source' => $source, 'target' => [...$target, 'password' => 'wrong']])->assertSessionHasErrors('target.host');
+        $this->post('/projects', ['name' => 'Shop', 'kind' => 'mysql', 'source' => $source, 'target' => $this->database('CREATE TABLE precious (id INT)')])->assertSessionHasErrors('target.host');
         self::assertSame(0, Project::query()->count());
 
-        $this->post('/projects', ['name' => 'Shop', 'source' => $source, 'target' => $target])->assertSessionHasNoErrors()->assertRedirect('/projects/1');
+        $this->post('/projects', ['name' => 'Shop', 'kind' => 'mysql', 'source' => $source, 'target' => $target])->assertSessionHasNoErrors()->assertRedirect('/projects/1');
         $raw = json_encode(DB::table('projects')->first(), JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString($source['database'], $raw, 'Addresses are kept encrypted.');
         $page = (string) $this->get('/projects/1/edit')->assertOk()->getContent();
@@ -50,7 +50,7 @@ final class ProjectTest extends DatabaseTestCase
     {
         $this->signIn();
         $project = $this->project();
-        $data = ['name' => 'Renamed', 'source' => [...$project->source, 'password' => ''], 'target' => [...$project->target, 'password' => '']];
+        $data = ['name' => 'Renamed', 'kind' => 'mysql', 'source' => [...$project->source, 'password' => ''], 'target' => [...$project->target, 'password' => '']];
 
         $this->put("/projects/$project->id", $data)->assertSessionHasNoErrors();
         self::assertSame('Renamed', $project->refresh()->name);

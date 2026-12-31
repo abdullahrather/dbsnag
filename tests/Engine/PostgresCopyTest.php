@@ -36,7 +36,7 @@ final class PostgresCopyTest extends PostgresTestCase
             self::assertMatchesRegularExpression('/@example\.(com|net|org)$/', (string) $row['second']);
             self::assertStringContainsString((string) $row['email'], (string) $row['note']);
             self::assertStringStartsWith('10.', (string) $row['last_ip']);
-            self::assertStringNotContainsString('2345', (string) $row['phone']);
+            self::assertStringNotContainsString('+49 151', (string) $row['phone']);
             self::assertNotSame('1980-05-06', $row['birthday']);
             self::assertSame('paid', $row['state']);
         }

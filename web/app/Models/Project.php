@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * A database and the test copy made from it.
  *
- * @phpstan-type Place array{host: string, port: int, database: string, user: string, password: string}
+ * @phpstan-type Place array{kind?: 'mysql'|'postgres', host: string, port: int, database: string, user: string, password: string}
  *
  * @property int $id
  * @property string $name
@@ -51,9 +51,16 @@ final class Project extends Model
     }
 
     /** @param Place $place */
+    private static function isPostgres(array $place): bool
+    {
+        // Those saved before there was a choice are MySQL.
+        return ($place['kind'] ?? 'mysql') === 'postgres';
+    }
+
+    /** @param Place $place */
     public static function address(array $place): Address
     {
-        return new Address($place['host'], $place['port'], $place['database'], $place['user'], $place['password']);
+        return new Address($place['host'], $place['port'], $place['database'], $place['user'], $place['password'], self::isPostgres($place));
     }
 
     /** @param Place $place */
@@ -61,17 +68,17 @@ final class Project extends Model
     {
         $host = str_contains($place['host'], ':') ? "[{$place['host']}]" : $place['host'];
 
-        return 'mysql://'.rawurlencode($place['user']).':'.rawurlencode($place['password'])."@$host:{$place['port']}/".rawurlencode($place['database']);
+        return (self::isPostgres($place) ? 'postgres' : 'mysql').'://'.rawurlencode($place['user']).':'.rawurlencode($place['password'])."@$host:{$place['port']}/".rawurlencode($place['database']);
     }
 
     /**
      * For the browser: without the password.
      *
      * @param  Place  $place
-     * @return array{host: string, port: int, database: string, user: string, hasPassword: bool}
+     * @return array{kind: string, host: string, port: int, database: string, user: string, hasPassword: bool}
      */
     public static function shown(array $place): array
     {
-        return ['host' => $place['host'], 'port' => $place['port'], 'database' => $place['database'], 'user' => $place['user'], 'hasPassword' => $place['password'] !== ''];
+        return ['kind' => self::isPostgres($place) ? 'postgres' : 'mysql', 'host' => $place['host'], 'port' => $place['port'], 'database' => $place['database'], 'user' => $place['user'], 'hasPassword' => $place['password'] !== ''];
     }
 }
