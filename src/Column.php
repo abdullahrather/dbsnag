@@ -18,6 +18,8 @@ final readonly class Column
         /** Worked out by the database from other columns, so it can't be written */
         public bool $generated,
         public string $comment,
+        /** The type as the server writes it, where that says more */
+        public ?string $native = null,
     ) {}
 
     public function isText(): bool

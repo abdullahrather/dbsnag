@@ -11,8 +11,9 @@ final readonly class Table
      * @param  list<string>  $primaryKey
      * @param  array<string, non-empty-list<string>>  $uniqueKeys  without the primary key
      * @param  list<ForeignKey>  $foreignKeys
+     * @param  list<string>  $different  columns that keep some rows apart in another way, such as by LOWER(email)
      */
-    public function __construct(public string $name, public array $columns, public array $primaryKey, public array $uniqueKeys, public array $foreignKeys) {}
+    public function __construct(public string $name, public array $columns, public array $primaryKey, public array $uniqueKeys, public array $foreignKeys, public array $different = []) {}
 
     /** @return array<string, Column> without those the database works out itself */
     public function written(): array

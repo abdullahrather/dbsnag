@@ -50,6 +50,7 @@ final class FakeTest extends TestCase
         yield 'city' => [Kind::City, 'Tübingen', '/^[A-Z]\p{Ll}+$/u'];
         yield 'IPv4' => [Kind::Ip, '203.0.113.7', '/^10\.\d+\.\d+\.\d+$/'];
         yield 'IPv6' => [Kind::Ip, '2a00:1450::200e', '/^2001:db8:/'];
+        yield 'IPv4 with the size of its network' => [Kind::Ip, '203.0.113.7/24', '~^10\.\d+\.\d+\.\d+/24$~'];
         yield 'IP as four bytes' => [Kind::Ip, "\xcb\0\x71\7", '/^\x0a[\x00-\xff]{3}$/'];
         yield 'password' => [Kind::Secret, '$2y$10$abcdefghijABCDEFGHIJ12', '/^\$2y\$10\$[a-z]{10}[A-Z]{10}\d\d$/'];
         yield 'Argon password' => [Kind::Secret, '$argon2id$v=19$m=65536,t=4,p=1$abcd$efgh', '/^\$argon2id\$v=19\$m=65536,t=4,p=1\$[a-z]{4}\$[a-z]{4}$/'];

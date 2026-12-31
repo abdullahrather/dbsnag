@@ -47,6 +47,13 @@ interface Engine
     public function literal(Database $database, Column $column, string $value): string;
 
     /**
+     * The beginning of a statement that writes rows, up to their values
+     *
+     * @param  list<string>  $columns
+     */
+    public function insert(string $table, array $columns): string;
+
+    /**
      * A condition that takes about one row in so many, spread over the table, and the same ones every time
      *
      * @param  non-empty-list<string>  $key
@@ -59,6 +66,8 @@ interface Engine
      * @param  non-empty-list<string>  $key
      */
     public function mixed(array $key): string;
+
+    public function has(Database $database, string $table): bool;
 
     public function isEmpty(Database $database): bool;
 

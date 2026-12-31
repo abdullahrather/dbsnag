@@ -125,9 +125,11 @@ final readonly class Links
     private function matches(Table $table, Column $column, Table $other, Column $key): bool
     {
         $name = $this->database->name($column->name);
+        // Older applications write 0 or nothing where no row is meant.
+        $isMeant = $column->type === 'uuid' ? '' : " AND $name <> ".($column->isText() ? "''" : '0');
         try {
             $row = $this->database->rows(
-                "SELECT COUNT(*) AS number, COUNT(other.found) AS found FROM (SELECT DISTINCT $name AS value FROM ".$this->database->engine->table($table->name)." WHERE $name IS NOT NULL AND $name <> ".($column->isText() ? "''" : '0').' LIMIT '.self::VALUES.') AS sample
+                "SELECT COUNT(*) AS number, COUNT(other.found) AS found FROM (SELECT DISTINCT $name AS value FROM ".$this->database->engine->table($table->name)." WHERE $name IS NOT NULL$isMeant LIMIT ".self::VALUES.') AS sample
                 LEFT JOIN (SELECT '.$this->database->name($key->name).' AS found FROM '.$this->database->engine->table($other->name).') AS other ON other.found = sample.value'
             )[0];
         } catch (Problem) {

@@ -45,7 +45,7 @@ final class AddressTest extends TestCase
     public static function wrong(): iterable
     {
         yield 'no name' => ['mysql://root:secret@localhost'];
-        yield 'another database system' => ['pgsql://root:secret@localhost/shop'];
+        yield 'another database system' => ['sqlserver://root:secret@localhost/shop'];
         yield 'no scheme' => ['root:secret@localhost/shop'];
         yield 'port out of range' => ['mysql://root:secret@localhost:99999/shop'];
         yield 'empty' => [''];
@@ -57,5 +57,15 @@ final class AddressTest extends TestCase
 
         self::assertSame('shop on localhost:3306', (string) $address);
         self::assertStringNotContainsString('secret', print_r($address, true));
+    }
+
+    public function test_postgresql_has_its_own_defaults(): void
+    {
+        foreach (['postgres', 'postgresql', 'pgsql'] as $scheme) {
+            $address = Address::parse("$scheme://localhost/shop");
+
+            self::assertSame([true, 5432, 'postgres'], [$address->isPostgres, $address->port, $address->user]);
+        }
+        self::assertFalse(Address::parse('mariadb://localhost/shop')->isPostgres);
     }
 }

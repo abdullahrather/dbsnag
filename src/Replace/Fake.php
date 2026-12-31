@@ -328,6 +328,10 @@ final readonly class Fake
     private function ip(string $value): string
     {
         $address = trim($value);
+        // The size of a network, as in 192.168.1.7/24
+        if (preg_match('~^([\da-f.:]+)(/\d{1,3})$~i', $address, $parts) === 1 && filter_var($parts[1], FILTER_VALIDATE_IP) !== false) {
+            return $this->ip($parts[1]).$parts[2];
+        }
         $bytes = $this->key->bytes('ip', $address, 12);
 
         return match (true) {

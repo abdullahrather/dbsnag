@@ -61,9 +61,40 @@ jobs:
           coverage: none
           extensions: pdo_mysql
       - run: composer install --no-interaction --no-progress
-      - run: vendor/bin/phpunit --fail-on-skipped
+      - run: vendor/bin/phpunit --fail-on-skipped --exclude-filter Postgres
         env:
           DBSNAG_TEST_SERVER: mysql://root:root@127.0.0.1:3306/mysql
+
+  postgres:
+    name: Test (${{ matrix.server }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { server: 'postgres:13', php: '8.3' }
+          - { server: 'postgres:16', php: '8.4' }
+          - { server: 'postgres:18', php: '8.5' }
+    services:
+      server:
+        image: ${{ matrix.server }}
+        env:
+          POSTGRES_PASSWORD: root # only for this test server
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h127.0.0.1 -Upostgres" --health-interval 3s --health-retries 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: pdo_mysql, pdo_pgsql
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit --fail-on-skipped --filter Postgres
+        env:
+          DBSNAG_TEST_POSTGRES: postgres://postgres:root@127.0.0.1:5432/postgres
 
   code:
     name: Code style, types and advisories

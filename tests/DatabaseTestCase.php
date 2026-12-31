@@ -13,6 +13,8 @@ use PHPUnit\Framework\TestCase;
 /** Tests against a real server. DBSNAG_TEST_SERVER says where, for example mysql://root:root@localhost:3306/mysql */
 abstract class DatabaseTestCase extends TestCase
 {
+    protected const string SERVER = 'DBSNAG_TEST_SERVER';
+
     /** @var list<string> */
     private array $created = [];
 
@@ -22,18 +24,23 @@ abstract class DatabaseTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $server = getenv('DBSNAG_TEST_SERVER');
+        $server = getenv(static::SERVER);
         if ($server === false || $server === '') {
-            self::markTestSkipped('DBSNAG_TEST_SERVER is not set.');
+            self::markTestSkipped(static::SERVER.' is not set.');
         }
         $this->address = Address::parse($server);
-        $this->server = new PDO("mysql:host={$this->address->host};port={$this->address->port};charset=utf8mb4", $this->address->user, $this->address->password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $this->server = $this->connect($this->address);
+    }
+
+    protected function connect(Address $address): PDO
+    {
+        return new PDO("mysql:host=$address->host;port=$address->port;charset=utf8mb4", $address->user, $address->password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     }
 
     protected function tearDown(): void
     {
         foreach ($this->created as $name) {
-            $this->server->exec('DROP DATABASE IF EXISTS '."`$name`");
+            $this->server->exec('DROP DATABASE IF EXISTS '.$this->address->engine()->name($name));
         }
         $this->created = [];
     }
@@ -42,21 +49,31 @@ abstract class DatabaseTestCase extends TestCase
     protected function create(string $sql = ''): Address
     {
         $name = 'dbsnag_test_'.bin2hex(random_bytes(6));
-        $this->server->exec('CREATE DATABASE '."`$name`".' CHARACTER SET utf8mb4');
+        $this->server->exec('CREATE DATABASE '.$this->address->engine()->name($name).($this->address->isPostgres ? '' : ' CHARACTER SET utf8mb4'));
         $this->created[] = $name;
         if ($sql !== '') {
-            $this->server->exec('USE '."`$name`");
-            $statement = $this->server->query($sql);
-            // Several statements in one go: walk through all of them, or a mistake in a later one goes unnoticed.
-            while ($statement !== false && $statement->nextRowset());
+            $this->fill($name, $sql);
         }
 
-        return new Address($this->address->host, $this->address->port, $name, $this->address->user, $this->address->password);
+        return $this->address($name);
+    }
+
+    protected function fill(string $name, string $sql): void
+    {
+        $this->server->exec('USE '."`$name`");
+        $statement = $this->server->query($sql);
+        // Several statements in one go: walk through all of them, or a mistake in a later one goes unnoticed.
+        while ($statement !== false && $statement->nextRowset());
+    }
+
+    protected function address(string $name): Address
+    {
+        return new Address($this->address->host, $this->address->port, $name, $this->address->user, $this->address->password, $this->address->isPostgres);
     }
 
     protected static function url(Address $address): string
     {
-        return 'mysql://'.rawurlencode($address->user).':'.rawurlencode($address->password)."@$address->host:$address->port/$address->database";
+        return ($address->isPostgres ? 'postgres' : 'mysql').'://'.rawurlencode($address->user).':'.rawurlencode($address->password)."@$address->host:$address->port/$address->database";
     }
 
     /** @return array{int, string, string} exit code, output, errors */
