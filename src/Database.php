@@ -11,6 +11,9 @@ use PDOException;
 /** A connection to one MySQL or MariaDB database. */
 final readonly class Database
 {
+    /** Errors whose quoted parts are names of accounts, databases, tables, columns or settings */
+    private const array NAMES_ONLY = [1044, 1045, 1049, 1050, 1051, 1054, 1142, 1143, 1146, 1227, 1290, 1305, 1356, 1792, 1836, 2002, 2005, 2006];
+
     private function __construct(private PDO $pdo, public Address $address) {}
 
     /** The database to copy: the server itself refuses every write, and all reads show the same moment. */
@@ -97,14 +100,15 @@ final readonly class Database
         return '`'.str_replace('`', '``', $name).'`';
     }
 
-    /** What went wrong, without values from the database: MySQL puts them into some messages, between quotes. */
+    /** What went wrong. MySQL puts values from the rows into many messages, so quoted parts only stay where they are names. */
     private static function reason(PDOException $e): string
     {
         $message = is_string($e->errorInfo[2] ?? null) ? $e->errorInfo[2] : $e->getMessage();
-        if (in_array($e->errorInfo[1] ?? null, [1062, 1292, 1366, 1406, 3140, 3819], true)) {
-            $message = (string) preg_replace("/'.*'(?= for )/Us", '(value hidden)', $message);
+        if (in_array($e->errorInfo[1] ?? $e->getCode(), self::NAMES_ONLY, true)) {
+            return $message;
         }
+        $place = preg_match("/ for (?:key|column) '[^' ]+'(?: at row \\d+)?$/D", $message, $match) === 1 ? $match[0] : '';
 
-        return $message;
+        return preg_replace("/'.*'/s", '(value hidden)', substr($message, 0, strlen($message) - strlen($place))).$place;
     }
 }
