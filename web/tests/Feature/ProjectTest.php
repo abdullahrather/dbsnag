@@ -68,7 +68,8 @@ final class ProjectTest extends DatabaseTestCase
 
         $run = Run::query()->findOrFail(1);
         self::assertSame(Status::Done, $run->status, $run->log);
-        self::assertStringContainsString('Only you can say', $run->log);
+        self::assertStringStartsWith("people\n", $run->log);
+        self::assertStringEndsWith("such as \"Xxxxxxxx\"\n\n", $run->log);
         $scan = $project->refresh()->scan;
         self::assertSame('email', data_get($scan, 'findings.0.kind'));
         self::assertSame('zz', data_get($scan, 'questions.0.column'));

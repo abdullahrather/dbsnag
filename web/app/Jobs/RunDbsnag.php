@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Run;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -91,9 +92,7 @@ final class RunDbsnag implements ShouldQueue
         $new = $process->getIncrementalOutput().$process->getIncrementalErrorOutput();
         $process->clearOutput()->clearErrorOutput();
         if ($new !== '') {
-            $run->log .= $new;
-            Run::query()->whereKey($run->id)->update(['log' => $run->log]);
-            $run->syncOriginalAttribute('log');
+            DB::update('UPDATE runs SET log = log || ? WHERE id = ?', [$new, $run->id]);
         }
     }
 
