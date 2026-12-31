@@ -1,4 +1,5 @@
-name: dbsnag
+# "dbsnag" alone is refused by the Marketplace, because a GitHub account has that name.
+name: dbsnag test copies
 description: Makes a test copy of a MySQL, MariaDB or PostgreSQL database with made-up people instead of the real ones.
 author: Abdullah Rather
 branding:
