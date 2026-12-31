@@ -22,6 +22,8 @@ A row before and after:
 
 The same person gets the same made-up name everywhere, also inside texts and JSON, and tables still fit together.
 
+**Documentation, with a table to try:** [dbsnag.abdullahrather.com](https://dbsnag.abdullahrather.com)
+
 ## Use
 
 You need PHP 8.3 or newer and an empty database for the copy.
@@ -96,6 +98,7 @@ Say where to start, and it takes everything that belongs to these rows and every
 
 ## More
 
+- [The first copy, step by step](docs/start.md)
 - [A fresh copy every night with the GitHub Action](docs/action.md)
 - [Settings: all answers, smaller copies, links, exceptions](docs/settings.md)
 - [The web interface](docs/web.md)

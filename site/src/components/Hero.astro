@@ -1,0 +1,374 @@
+---
+import NotFound from "@astrojs/starlight/components/Hero.astro";
+import data from "../rows.json";
+const { id } = Astro.locals.starlightRoute.entry;
+// A long address breaks before its @.
+const breaking = (text: string) => text.replace("@", "\u200b@");
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+{
+  id === "404" ? (
+    <NotFound />
+  ) : (
+    <div class="hero not-content">
+      <h1 id="_top" data-page-title>
+        Your real database, with nobody real in it
+      </h1>
+      <div class="lead">
+        <p>
+          dbsnag makes a test copy of a MySQL, MariaDB or PostgreSQL database. It finds the people in it, asks about what it can't judge, gives everyone an invented name, and then searches the finished copy for real values.
+        </p>
+        <p class="links">
+          <a class="main" href={`${base}/start/`}>
+            Make the first copy
+          </a>
+          <a href={`${base}/web/`}>In the browser</a>
+          <a href={`${base}/github-action/`}>Every night, in GitHub Actions</a>
+        </p>
+      </div>
+
+      <section class="sheet" aria-label="Example: a table and its test copy">
+        <div class="bar">
+          <div class="switch" role="group" aria-label="Which database to show">
+            <button type="button" data-show="real" aria-pressed="true">
+              shop
+            </button>
+            <button type="button" data-show="copy" aria-pressed="false">
+              shop_test
+            </button>
+          </div>
+          <p data-state aria-live="polite">The original. These people are invented too.</p>
+          <button type="button" class="again" data-again hidden>
+            Copy again
+          </button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              {data.columns.map((name) => (
+                <th scope="col" class={name}>
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.real.map((row, r) => (
+              <tr>
+                {row.map((value, c) => (
+                  <td class={data.columns[c]} data-label={data.columns[c]}>
+                    {data.personal.includes(data.columns[c]!) ? <span data-cell={`${r},${c}`}>{breaking(value)}</span> : value}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  )
+}
+
+<script>
+  import data from "../rows.json";
+
+  const cells = [...document.querySelectorAll<HTMLElement>("[data-cell]")];
+  const sheet = document.querySelector<HTMLElement>(".sheet");
+  const state = document.querySelector<HTMLElement>("[data-state]");
+  const again = document.querySelector<HTMLButtonElement>("[data-again]");
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  let shown = 0; // which of the copies
+  let run = 0;
+
+  const any = (letter: string) => {
+    if (/\d/.test(letter)) return String(Math.floor(Math.random() * 10));
+    const other = letters[Math.floor(Math.random() * letters.length)]!;
+    return /\p{Lu}/u.test(letter) ? other.toUpperCase() : /\p{L}/u.test(letter) ? other : letter;
+  };
+
+  /** Each cell turns from left to right, one column after the other. */
+  function turn(rows: string[][]) {
+    const mine = ++run;
+    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    const jobs = cells.map((cell) => {
+      const [r, c] = cell.dataset.cell!.split(",").map(Number) as [number, number];
+      return { cell, to: rows[r]![c]!.replace("@", "\u200b@"), wait: c * 110 + r * 60 };
+    });
+    const step = (now: number) => {
+      if (mine !== run) return;
+      let isDone = true;
+      for (const { cell, to, wait } of jobs) {
+        const part = isStill ? 1 : Math.min(1, Math.max(0, (now - start - wait) / 520));
+        if (part < 1) isDone = false;
+        if (part === 0) continue;
+        const ready = Math.floor(part * to.length);
+        cell.textContent = to.slice(0, ready) + [...to.slice(ready, ready + 6)].map(any).join("");
+      }
+      if (!isDone) requestAnimationFrame(step);
+    };
+    step(isStill ? start : start + 1);
+  }
+
+  function show(which: string) {
+    const isCopy = which === "copy";
+    sheet!.classList.toggle("copied", isCopy);
+    for (const button of sheet!.querySelectorAll<HTMLElement>("[data-show]")) button.setAttribute("aria-pressed", String(button.dataset.show === which));
+    state!.textContent = isCopy ? "The copy. Rows, links and everything harmless stay." : "The original. These people are invented too.";
+    again!.hidden = !isCopy;
+    turn(isCopy ? data.copies[shown]! : data.real);
+  }
+
+  if (sheet) {
+    let isTouched = false;
+    for (const button of sheet.querySelectorAll<HTMLElement>("[data-show]"))
+      button.addEventListener("click", () => {
+        isTouched = true;
+        if (button.getAttribute("aria-pressed") !== "true") show(button.dataset.show!);
+      });
+    again!.addEventListener("click", () => {
+      shown = 1 - shown;
+      state!.textContent = "Another copy. Everyone has a new name again.";
+      turn(data.copies[shown]!);
+    });
+    // Shown once by itself, when at least half of it can be seen.
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry!.isIntersecting) return;
+        seen.disconnect();
+        setTimeout(() => !isTouched && show("copy"), 1600);
+      },
+      { threshold: 0.5 },
+    );
+    seen.observe(sheet);
+  }
+</script>
+
+<style>
+  .hero {
+    margin-block: clamp(0.5rem, 3vw, 2rem) 4rem;
+  }
+  h1 {
+    max-width: 17ch;
+    font-size: clamp(2.4rem, 6.2vw, 4.75rem);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--sl-color-white);
+    text-wrap: balance;
+  }
+  .lead {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+  .lead p:first-child {
+    max-width: 40rem;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+    text-wrap: pretty;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+  .links a {
+    padding-block: 0.5rem;
+    color: var(--sl-color-white);
+    text-decoration-color: var(--teal);
+    text-underline-offset: 0.35em;
+  }
+  .links .main {
+    padding: 0.65rem 1.15rem;
+    border-radius: 0.5rem;
+    background: var(--teal);
+    color: var(--on-teal);
+    font-weight: 600;
+    text-decoration: none;
+    transition: filter 0.15s;
+  }
+  .links .main:hover {
+    filter: brightness(1.1);
+  }
+  .sheet {
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--card);
+    overflow: hidden;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .bar p {
+    font-size: 0.9375rem;
+    color: var(--sl-color-gray-3);
+  }
+  .bar button {
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 0.4rem;
+    background: none;
+    color: var(--sl-color-gray-2);
+    font: 500 0.9375rem var(--sl-font-mono), monospace;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .bar button:hover {
+    color: var(--sl-color-white);
+  }
+  .bar button:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+  .switch {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    border-radius: 0.55rem;
+    background: var(--sl-color-gray-6);
+  }
+  :root[data-theme="dark"] .switch {
+    background: var(--sl-color-black);
+  }
+  .switch button[aria-pressed="true"] {
+    background: var(--card);
+    border-color: var(--line);
+    color: var(--sl-color-white);
+  }
+  .copied .switch button[aria-pressed="true"] {
+    background: var(--mint);
+    border-color: transparent;
+    color: var(--teal);
+  }
+  .bar .again {
+    margin-left: auto;
+    border-color: var(--line);
+    font-family: inherit;
+  }
+  .again[hidden] {
+    display: none;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  th,
+  td {
+    padding: 0 0.9rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  th {
+    height: 2.5rem;
+    font: 500 0.8125rem var(--sl-font-mono), monospace;
+    color: var(--sl-color-gray-3);
+  }
+  td {
+    height: 4rem;
+    border-top: 1px solid var(--line);
+    color: var(--sl-color-gray-2);
+    font-variant-numeric: tabular-nums;
+  }
+  td span {
+    padding: 0.15em 0.3em;
+    margin-left: -0.3em;
+    border-radius: 0.3em;
+    color: var(--sl-color-white);
+    box-decoration-break: clone;
+    transition: background-color 0.6s;
+  }
+  .copied td span {
+    background: var(--mint);
+  }
+  th.id {
+    width: 6%;
+  }
+  th.name {
+    width: 16%;
+  }
+  th.email {
+    width: 31%;
+  }
+  th.phone {
+    width: 14%;
+  }
+  th.orders {
+    width: 8%;
+  }
+  .orders {
+    text-align: right;
+  }
+  @media (max-width: 50rem) {
+    thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    table,
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: auto;
+    }
+    tr {
+      padding: 0.85rem 0.9rem;
+      border-top: 1px solid var(--line);
+    }
+    tr:first-child {
+      border-top: 0;
+    }
+    /* Two are enough to see it on a phone. */
+    tr:nth-child(n + 3) {
+      display: none;
+    }
+    td {
+      display: grid;
+      grid-template-columns: 4rem 1fr;
+      gap: 0.75rem;
+      height: auto;
+      min-height: 1.75rem;
+      padding: 0.15rem 0;
+      border: 0;
+    }
+    .orders {
+      text-align: left;
+    }
+    td.email,
+    td.note {
+      min-height: 3.4rem;
+    }
+    td::before {
+      content: attr(data-label);
+      font: 500 0.8125rem/1.5 var(--sl-font-mono), monospace;
+      color: var(--sl-color-gray-3);
+    }
+    td span {
+      justify-self: start;
+      align-self: start;
+    }
+    .bar button {
+      padding-inline: 0.7rem;
+      font-size: 0.875rem;
+    }
+    .bar p {
+      order: 3;
+      width: 100%;
+      min-height: 1.5rem;
+    }
+  }
+</style>
