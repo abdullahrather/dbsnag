@@ -1,0 +1,29 @@
+{
+    "name": "abdullahrather/dbsnag-web",
+    "type": "project",
+    "description": "The web interface of dbsnag",
+    "license": "MIT",
+    "repositories": [{"type": "path", "url": "..", "options": {"reference": "none"}}],
+    "require": {
+        "php": "^8.4",
+        "abdullahrather/dbsnag": "*",
+        "inertiajs/inertia-laravel": "^3.0",
+        "laravel/framework": "^13.17"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.5.12"
+    },
+    "autoload": {"psr-4": {"App\\": "app/"}},
+    "autoload-dev": {"psr-4": {"Tests\\": "tests/"}},
+    "scripts": {
+        "post-autoload-dump": ["Illuminate\\Foundation\\ComposerScripts::postAutoloadDump", "@php artisan package:discover --ansi"],
+        "check": ["pint --test", "phpstan analyse --memory-limit=1G", "phpunit"]
+    },
+    "config": {"optimize-autoloader": true, "sort-packages": true},
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

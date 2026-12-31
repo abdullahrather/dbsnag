@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@source '../js';
+
+@theme inline {
+    --font-sans: 'Geist Variable', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --color-back: var(--back);
+    --color-card: var(--card);
+    --color-sunk: var(--sunk);
+    --color-line: var(--line);
+    --color-ink: var(--ink);
+    --color-soft: var(--soft);
+    --color-teal: var(--teal);
+    --color-on-teal: var(--on-teal);
+    --color-mint: var(--mint);
+    --color-ask: var(--ask);
+    --color-ask-back: var(--ask-back);
+    --color-bad: var(--bad);
+    --color-bad-back: var(--bad-back);
+}
+
+:root {
+    color-scheme: light dark;
+    --back: #f3f7f6;
+    --card: #ffffff;
+    --sunk: #eaf1ef;
+    --line: #d8e4e1;
+    --ink: #10231f;
+    --soft: #546863;
+    --teal: #0b7a6b;
+    --on-teal: #ffffff;
+    --mint: #dcf3ee;
+    --ask: #7d5100;
+    --ask-back: #fbefd6;
+    --bad: #a8231b;
+    --bad-back: #fce7e4;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --back: #0b1412;
+        --card: #12201d;
+        --sunk: #0f1a18;
+        --line: #223833;
+        --ink: #e6f0ed;
+        --soft: #98aea8;
+        --teal: #45d3be;
+        --on-teal: #06201b;
+        --mint: #143a34;
+        --ask: #f1bf67;
+        --ask-back: #33270f;
+        --bad: #ff9489;
+        --bad-back: #3b1815;
+    }
+}
+
+@layer base {
+    body {
+        @apply bg-back font-sans text-ink antialiased;
+    }
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-teal;
+    }
+    button:not(:disabled),
+    summary {
+        cursor: pointer;
+    }
+    ::selection {
+        @apply bg-mint text-ink;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+}
+@utility rise {
+    animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
