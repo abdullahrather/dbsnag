@@ -71,7 +71,7 @@ final readonly class Report
     public static function proof(Proof $proof, array $silent): string
     {
         $text = '';
-        foreach ($proof->left as $place => $number) {
+        foreach ($proof->left() as $place => $number) {
             $text .= '  '.self::clean($place).': '.self::number($number, 'real value')."\n";
         }
         foreach ($proof->unchanged() as $kind => $number) {
@@ -80,12 +80,15 @@ final readonly class Report
         if (! $proof->isClean()) {
             $text .= "This copy still holds personal data. Don't pass it on.\n";
         }
+        foreach ($proof->allowed() as $place => $reason) {
+            $text .= '  '.self::clean("$place: real values may stay here, because $reason")."\n";
+        }
         foreach ($silent as $place) {
             $text .= '  '.self::clean($place).": searched as a text, as you said, but nothing was found. If people are in it, say \"filler\".\n";
         }
         $replaced = array_sum(array_map(static fn (array $count): int => $count['all'], $proof->counts));
 
-        return $text.($proof->isClean() ? "None of the $replaced real values that were replaced is in the copy. What you said to keep was copied as it is.\n" : '');
+        return $text.($proof->isClean() ? ($proof->allowed() === [] ? "None of the $replaced real values that were replaced is in the copy." : "None of the $replaced real values that were replaced is anywhere else in the copy.")." What you said to keep was copied as it is.\n" : '');
     }
 
     private static function number(int $number, string $what): string

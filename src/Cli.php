@@ -153,7 +153,7 @@ final readonly class Cli
                     $replacer->row($table, $row);
                 }
             }
-        });
+        })->allow($settings->allowed);
         fwrite($this->out, Report::proof($proof, $replacer->silent()));
         try {
             self::report($options, $scan, $links, $copied, $proof, $replacer->silent());

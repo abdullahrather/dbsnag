@@ -44,7 +44,8 @@ final readonly class Document
             'questions' => array_map(static fn (Question $question): array => [...$place($question), 'reason' => $question->reason], $scan->questions),
             'links' => array_map(static fn (string $from, string $to): array => ['from' => $from, 'to' => $to], array_keys($links), $links),
             'tables' => array_map(static fn (string $table, array $rows): array => ['table' => $table, 'rows' => $rows['all'], 'looked_at' => $rows['read'], 'copied' => $copied[$table] ?? null], array_map(strval(...), array_keys($scan->rows)), $scan->rows),
-            'left' => array_map(static fn (string $where, int $number): array => ['place' => $where, 'number' => $number], array_keys($proof->left ?? []), $proof->left ?? []),
+            'left' => array_map(static fn (string $where, int $number): array => ['place' => $where, 'number' => $number], array_keys($proof?->left() ?? []), $proof?->left() ?? []),
+            'allowed' => array_map(static fn (string $where, string $reason): array => ['place' => $where, 'reason' => $reason], array_keys($proof?->allowed() ?? []), $proof?->allowed() ?? []),
             'replaced' => array_map(static fn (string $kind, array $count): array => ['kind' => $kind, 'number' => $count['all'], 'unchanged' => $count['same']], array_keys($proof->counts ?? []), $proof->counts ?? []),
             'nothing_found_in' => $silent,
         ]);
@@ -72,6 +73,7 @@ final readonly class Document
         };
         $html = '<h1 class="'.$class.'">'.self::text($title).'</h1><p class="soft">Database '.self::text($this->data['database']).', checked with dbsnag. This report holds no values.</p>'
             .$this->table('left', 'Real values left in the copy', ['place' => 'Column', 'number' => 'Values'])
+            .$this->table('allowed', 'Real values that may stay', ['place' => 'Column', 'reason' => 'Why'])
             .$this->table('questions', 'Only a person can say whether these hold personal data', ['table' => 'Table', 'column' => 'Column', 'reason' => 'Why'])
             .$this->table('links', 'Links to confirm', ['from' => 'Column', 'to' => 'Points to'])
             .$this->table('findings', 'Personal data', ['table' => 'Table', 'column' => 'Column', 'kind' => 'Kind', 'certainty' => 'Certainty', 'reason' => 'Why'])

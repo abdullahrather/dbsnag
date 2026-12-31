@@ -20,6 +20,8 @@ use JsonException;
  *
  * For a smaller copy, "rows" says where to start: {"customers": 100} or {"customers": "country = 'DE'"}. And
  * "links" names what points to another table without a foreign key: {"orders.customer_id": "customers.id"}, or "no".
+ *
+ * "allowed" says why real values may stay in a column: {"shops.owner": "the owners are on our website"}.
  */
 final readonly class Settings
 {
@@ -30,8 +32,9 @@ final readonly class Settings
      * @param  array<string, array<string, string|array<string, string>>>  $tables
      * @param  array<string, int|string>  $rows  how many rows of a table to start with, or a condition in SQL
      * @param  array<string, string>  $links
+     * @param  array<string, string>  $allowed  why, by table and column
      */
-    private function __construct(private array $tables, public array $rows = [], private array $links = []) {}
+    private function __construct(private array $tables, public array $rows = [], private array $links = [], public array $allowed = []) {}
 
     public static function none(): self
     {
@@ -45,8 +48,8 @@ final readonly class Settings
         } catch (JsonException $e) {
             throw new Problem('The settings are no valid JSON: '.$e->getMessage().'.');
         }
-        $read = is_array($read) ? $read + ['tables' => [], 'rows' => [], 'links' => []] : [];
-        if (! is_array($read['tables'] ?? null) || ! is_array($read['rows']) || ! is_array($read['links']) || count($read) !== 3) {
+        $read = is_array($read) ? $read + ['tables' => [], 'rows' => [], 'links' => [], 'allowed' => []] : [];
+        if (! is_array($read['tables'] ?? null) || ! is_array($read['rows']) || ! is_array($read['links']) || ! is_array($read['allowed']) || count($read) !== 4) {
             throw new Problem('The settings have to look like {"tables": {"members": {"town": "city"}}}.');
         }
         $tables = [];
@@ -82,7 +85,15 @@ final readonly class Settings
             $links[(string) $from] = $to;
         }
 
-        return new self($tables, $rows, $links);
+        $allowed = [];
+        foreach ($read['allowed'] as $place => $reason) {
+            if (! is_string($reason) || trim($reason) === '') {
+                throw new Problem("Say why real values may stay in $place.");
+            }
+            $allowed[(string) $place] = $reason;
+        }
+
+        return new self($tables, $rows, $links, $allowed);
     }
 
     /** The structure with the links a person named. */
@@ -189,7 +200,7 @@ final readonly class Settings
             }
         }
 
-        return json_encode([...$this->rows === [] ? [] : ['rows' => (object) $this->rows], ...$links === [] ? [] : ['links' => (object) $links], 'tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
+        return json_encode([...$this->rows === [] ? [] : ['rows' => (object) $this->rows], ...$links === [] ? [] : ['links' => (object) $links], ...$this->allowed === [] ? [] : ['allowed' => (object) $this->allowed], 'tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
     }
 
     private static function meaning(string $said): Kind|Answer|null

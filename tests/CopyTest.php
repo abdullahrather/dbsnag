@@ -153,6 +153,22 @@ final class CopyTest extends DatabaseTestCase
         self::assertSame([], Database::target($to)->rows('SHOW TABLES'));
     }
 
+    public function test_a_real_value_may_stay_for_a_reason(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, email VARCHAR(90)); CREATE TABLE shop (contact VARCHAR(90)); INSERT INTO people VALUES (1, 'marlene@firma.de'); INSERT INTO shop VALUES ('marlene@firma.de')");
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        file_put_contents($file, '{"tables": {"shop": {"contact": "keep"}}, "allowed": {"shop.contact": "it is on our website", "shop.other": "unused"}}');
+        try {
+            [$code, $out] = $this->cli('copy', "--settings=$file", self::url($from), self::url($this->create()));
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame(0, $code);
+        self::assertStringContainsString("  shop.contact: real values may stay here, because it is on our website\nNone of the 1 real values that were replaced is anywhere else in the copy.", $out);
+        self::assertStringNotContainsString('unused', $out);
+    }
+
     public function test_it_needs_both_addresses(): void
     {
         $from = self::url($this->create());
