@@ -6,6 +6,7 @@ namespace Dbsnag\Find;
 
 use Dbsnag\Column;
 use Dbsnag\Database;
+use Dbsnag\Json;
 use Dbsnag\Schema;
 use Dbsnag\Table;
 
@@ -85,36 +86,16 @@ final readonly class Finder
     private function value(array &$places, Table $table, Column $column, string $value): void
     {
         // MariaDB keeps JSON as text, and many applications do too.
-        $json = in_array(ltrim($value)[0] ?? '', ['{', '['], true) ? json_decode($value, true) : null;
-        if (is_array($json)) {
-            $this->fields($places, $table, $column, $json, '', $column->name);
-        } else {
+        if (! Json::is($value)) {
             $places['']->add($value);
-        }
-    }
 
-    /**
-     * @param  array<string, Place>  $places
-     * @param  array<mixed>  $fields
-     * @param  string  $of  what the fields belong to: in {"client": {"name": …}} it is the name of a client
-     */
-    private function fields(array &$places, Table $table, Column $column, array $fields, string $path, string $of): void
-    {
-        foreach ($fields as $key => $value) {
-            $isName = is_string($key) && mb_strlen($key) <= 64;
-            if ($isName && Patterns::in($key) !== []) {
-                // Personal data as a key, which must not show up in a path either
-                $this->place($places, $table, $column, $path.'{key}', $of, 'key', 'varchar')->add($key);
-                $isName = false;
-            }
-            $name = $isName ? $key : $of;
-            $here = $path.($isName ? $key : '*');
-            if (is_array($value)) {
-                $this->fields($places, $table, $column, $value, "$here.", $name);
-            } elseif (is_string($value) || is_int($value)) {
-                $this->place($places, $table, $column, $here, $isName ? $of : $table->name, $name, is_int($value) ? 'bigint' : 'varchar')->add((string) $value);
-            }
+            return;
         }
+        Json::map($value, $column->name, function (string $path, string $name, string $of, string $text, bool $isNumber) use (&$places, $table, $column): null {
+            $this->place($places, $table, $column, $path, $of === '' ? $table->name : $of, $name, $isNumber ? 'bigint' : 'varchar')->add($text);
+
+            return null;
+        });
     }
 
     /** @param array<string, Place> $places */
