@@ -21,7 +21,7 @@
 |---|---|
 | `email`, `phone`, `first name`, `last name`, `full name`, `user name`, `birthday`, `street`, `postcode`, `city`, `bank account`, `card number`, `ID number`, `IP address`, `password or key` | Every value becomes a made-up one of this kind. |
 | `keep` | Nothing personal in it: copied as it is. |
-| `text` | A text in which people may be mentioned. What is recognised in it gets replaced, the rest stays. |
+| `text` | A text in which people may be mentioned. What is recognised in it gets replaced, the rest stays. Names from other columns are recognised too, and logins when they are the whole text. |
 | `filler` | Every word and digit of the text becomes another one. The safe choice for notes and messages. |
 | `empty` | Left out. The column gets NULL, or an empty text. |
 

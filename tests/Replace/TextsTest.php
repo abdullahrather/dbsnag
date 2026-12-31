@@ -35,6 +35,20 @@ final class TextsTest extends TestCase
         self::assertSame('Al rang', $texts->replace('Al rang'));
     }
 
+    public function test_a_known_login_is_found_when_it_is_the_whole_text(): void
+    {
+        $texts = new Texts($fake = new Fake(new Key('test')));
+        foreach (['mvoss', 'editor', 'Editor', 'abc'] as $login) {
+            $texts->learn(Kind::Username, $login);
+        }
+
+        self::assertSame($fake->value(Kind::Username, 'mvoss'), $texts->replace('mvoss'));
+        // In the middle of a text it could be any word, and "editor" is also a role.
+        foreach (['ask mvoss', 'editor', 'Editor', 'abc', 'other'] as $text) {
+            self::assertSame($text, $texts->replace($text));
+        }
+    }
+
     public function test_an_id_made_by_a_computer_stays_as_it_is(): void
     {
         $text = 'ticket 00684512-7563-b4ef-a826-0bda018fb8df is done';
