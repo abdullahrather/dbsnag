@@ -67,6 +67,15 @@ final class Names
         'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ł' => 'l', 'ñ' => 'n', 'ń' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ś' => 's', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ź' => 'z', 'ż' => 'z',
     ];
 
+    /** Dates with one of these words in their name are no birthdays. */
+    private const string EVENT = '/creat|updat|modif|chang|delet|expir|regist|enrol|renew|start|begin|finish|deliver|shipp|order|invoice|publish|releas|login|visit|valid|payment|paid|sent|booked|erstellt|geaendert|geloescht|beginn|liefer|rechnung
+        |bestell|faellig|gueltig|anmeld|debut|commande|facture|livraison|echeance|paiement|creacion|factura|pedido|entrega|inicio|vencim|scadenza|fattura|ordine|consegna|inizio|pagament|besteld|factuur|utworz|zamowien|platnosc|criacao/x';
+
+    private const array EVENT_WORDS = ['end', 'due', 'from', 'until', 'till', 'seen', 'last', 'next', 'ende', 'von', 'bis', 'fin', 'fine', 'fim', 'einde', 'alta', 'baja'];
+
+    /** These hold what a computer or a trader made, whatever it looks like. */
+    private const array TECHNICAL = ['sku', 'ean', 'gtin', 'upc', 'isbn', 'issn', 'uuid', 'guid', 'currency', 'timezone', 'locale', 'mimetype', 'version', 'color', 'colour', 'farbe'];
+
     /** @var array<string, Kind>|null */
     private static ?array $kinds = null;
 
@@ -81,6 +90,21 @@ final class Names
         $kind = $words === ['pass'] ? Kind::Secret : ($words === ['line'] && self::ofPeople($table->name) ? Kind::Street : null) ?? self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
 
         return $kind !== null && self::fits($kind, $column) ? $kind : null;
+    }
+
+    /** Whether a date says when something happened to the data or an order, and not when somebody was born */
+    public static function isEvent(Column $column): bool
+    {
+        $words = self::words($column->name);
+
+        return preg_match(self::EVENT, implode('', $words)) === 1 || array_intersect($words, self::EVENT_WORDS) !== [];
+    }
+
+    public static function isTechnical(Column $column): bool
+    {
+        $words = self::words($column->name);
+
+        return $words !== [] && in_array($words[count($words) - 1], self::TECHNICAL, true);
     }
 
     /** @param list<string> $words */

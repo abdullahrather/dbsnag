@@ -6,6 +6,7 @@ namespace Dbsnag\Find;
 
 use Dbsnag\Column;
 use Dbsnag\Database;
+use Dbsnag\ForeignKey;
 use Dbsnag\Json;
 use Dbsnag\Schema;
 use Dbsnag\Table;
@@ -23,23 +24,29 @@ final readonly class Finder
 
     public function scan(Schema $schema): Scan
     {
-        $findings = $rows = [];
+        $findings = $rows = $questions = [];
         foreach ($schema->tables as $table) {
-            [$found, $read, $all] = $this->table($table);
+            [$found, $asked, $read, $all] = $this->table($table);
             $findings = [...$findings, ...$found];
+            $questions = [...$questions, ...$asked];
             $rows[$table->name] = ['read' => $read, 'all' => $all];
         }
 
-        return new Scan($findings, $rows);
+        return new Scan($findings, $rows, $questions);
     }
 
-    /** @return array{list<Finding>, int, int} */
+    /** @return array{list<Finding>, list<Question>, int, int} */
     private function table(Table $table): array
     {
         $places = $select = [];
+        // What points to another table is judged there.
+        $keys = [
+            ...array_filter($table->primaryKey, static fn (string $name): bool => ! $table->columns[$name]->isText()),
+            ...array_merge(...array_map(static fn (ForeignKey $key): array => $key->columns, $table->foreignKeys)),
+        ];
         foreach ($table->columns as $name => $column) {
-            $places[$name] = ['' => new Place($table->name, $name, Names::kind($table, $column))];
-            if ($column->isText() || $column->type === 'json') {
+            $places[$name] = ['' => new Place($table->name, $name, Names::kind($table, $column), new Shape($column, in_array($name, $keys, true)))];
+            if ($column->isText() || $column->type === 'json' || Shape::wants($column)) {
                 $select[] = Database::name($name);
             } elseif (in_array($column->type, self::BYTES, true)) {
                 $select[] = 'LEFT('.Database::name($name).', 65536) AS '.Database::name($name);
@@ -51,7 +58,9 @@ final readonly class Finder
             foreach ($this->database->each('SELECT '.implode(', ', $select).' FROM '.Database::name($table->name).$this->part($table, $all)) as $row) {
                 $read++;
                 foreach ($row as $name => $value) {
-                    if ($value !== null) {
+                    if ($value !== null && Shape::wants($table->columns[$name])) {
+                        $places[$name]['']->see($value);
+                    } elseif ($value !== null) {
                         $this->value($places[$name], $table, $table->columns[$name], $value);
                     }
                 }
@@ -75,7 +84,17 @@ final readonly class Finder
             }
         }
 
-        return [$findings, $read, $all];
+        $questions = [];
+        foreach ($places as $name => $fields) {
+            ksort($fields);
+            foreach ($fields as $path => $place) {
+                $path = $path === '' ? null : (string) $path;
+                $own = array_values(array_filter($findings, static fn (Finding $finding): bool => $finding->column === $name && $finding->path === $path));
+                $questions[] = $place->question($path, $own, $read < $all);
+            }
+        }
+
+        return [$findings, array_values(array_filter($questions)), $read, $all];
     }
 
     /** Rows from the whole table and not only the oldest ones, and the same ones every time. */
@@ -115,6 +134,6 @@ final readonly class Finder
             $name = 'key';
         }
 
-        return $places[$path] ??= new Place($table->name, $column->name, Names::kind(new Table($of, [], [], [], []), new Column($name, $type, null, true, false, '')));
+        return $places[$path] ??= new Place($table->name, $column->name, Names::kind(new Table($of, [], [], [], []), $field = new Column($name, $type, null, true, false, '')), new Shape($field, false));
     }
 }
