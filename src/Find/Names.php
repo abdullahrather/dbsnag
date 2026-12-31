@@ -17,24 +17,24 @@ final class Names
     private const array WORDS = [
         Kind::Email->value => 'email mail emailaddress mailaddress emailadresse mailadresse adressemail courriel correo correoelectronico postaelettronica',
         Kind::Phone->value => 'phone phonenumber phoneno telephone telephonenumber tel telno telnr mobile mobilephone mobilenumber mobileno cellphone cellnumber fax faxnumber faxnr whatsapp
-            telefon telefonnummer telefonnr handy handynummer handynr mobil mobilnummer mobiltelefon faxnummer rufnummer festnetz telefoon telefoonnummer telefono movil cellulare telefone celular komorka',
+            telefon telefonnummer telefonnr handy handynummer handynr mobil mobilnummer mobiltelefon faxnummer rufnummer festnetz telefoon telefoonnummer telefono movil cellulare telefone celular komorka telemovel telefonemovel',
         Kind::FirstName->value => 'firstname fname givenname forename middlename vorname rufname prenom primernombre voornaam imie primeironome',
         Kind::LastName->value => 'lastname lname surname familyname maidenname nachname familienname zuname geburtsname nomfamille nomdefamille apellido apellidos cognome achternaam nazwisko sobrenome apelido',
         Kind::FullName->value => 'fullname realname displayname accountholder cardholder contactperson accountowner kontoinhaber karteninhaber ansprechpartner kontaktperson nomcomplet nombrecompleto nomecompleto volledigenaam',
-        Kind::Username->value => 'username userlogin login loginname nickname nick screenname nicename usernicename benutzername anmeldename spitzname pseudo nomutilisateur nombreusuario nomeutente gebruikersnaam identifiant messengerid messenger skype skypeid skypename telegram twitter twitterhandle instagram',
+        Kind::Username->value => 'username userlogin login loginname nickname nick screenname nicename usernicename benutzername anmeldename spitzname pseudo nomutilisateur nombreusuario nomeutente gebruikersnaam utilizador identifiant messengerid messenger skype skypeid skypename telegram twitter twitterhandle instagram',
         Kind::Birthday->value => 'birthday birthdate dateofbirth dob birth bornon birthyear yearofbirth geburtstag geburtsdatum gebdatum geburtsjahr datenaissance datedenaissance fechanacimiento fechadenacimiento
             datanascita datadinascita geboortedatum dataurodzenia datanascimento datadenascimento nascita naissance nacimiento nascimento geboren geb',
         Kind::Street->value => 'street streetaddress streetname address addressline addr postaladdress strasse str strassenname anschrift adresse hausnummer hausnr housenumber rue direccion calle indirizzo adres straat straatnaam huisnummer ulica
-            endereco rua',
+            endereco rua morada',
         Kind::Postcode->value => 'zip zipcode postcode postalcode plz postleitzahl codepostal codigopostal codicepostale kodpocztowy cep cp',
-        Kind::City->value => 'city town cityname ort wohnort stadt ville ciudad citta stad woonplaats plaats miasto cidade',
+        Kind::City->value => 'city town cityname ort wohnort stadt ville ciudad citta stad woonplaats plaats miasto cidade localidade',
         Kind::Iban->value => 'iban bankaccount bankaccountnumber accountnumber accountno kontonummer kontonr bankkonto bankverbindung numerocuenta numeroconto rekeningnummer numerkonta',
         Kind::Card->value => 'cardnumber cardno creditcard creditcardnumber ccnumber kreditkarte kreditkartennummer kartennummer cartebancaire numerotarjeta tarjetacredito cartacredito',
-        Kind::IdNumber->value => 'ssn socialsecurity socialsecuritynumber nationalid nationalidnumber passport passportnumber passportno taxid taxnumber driverlicense driverslicense driverlicensenumber driverslicensenumber
+        Kind::IdNumber->value => 'ssn socialsecurity socialsecuritynumber nationalid nationalidnumber passport passportid identificationid identitynumber passportnumber passportno taxid taxnumber driverlicense driverslicense driverlicensenumber driverslicensenumber
             nationalinsurancenumber nino steuernummer steuernr steuerid steueridnr sozialversicherungsnummer svnummer svnr ausweisnummer ausweisnr personalausweis personalausweisnummer reisepass reisepassnummer krankenversicherungsnummer
             numerosecuritesociale dni nie nif codicefiscale bsn pesel cpf curp codfisc codicefisc kvnummer kvnr krankenversichertennummer versichertennummer insurancenumber insuranceno healthinsurancenumber medicalrecordnumber',
         Kind::Ip->value => 'ip ipaddress ipaddr remoteaddr remoteip clientip userip ipadresse adresseip direccionip ipadres',
-        Kind::Secret->value => 'password passwordhash passwd pwd userpass dbpass smtppass adminpass loginpass passphrase secret secretkey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
+        Kind::Secret->value => 'password passwordhash passwd pwd userpass dbpass smtppass adminpass loginpass passphrase secret secretkey securekey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
             twofactorrecoverycodes passwort passworthash kennwort motdepasse mdp contrasena wachtwoord haslo senha userhash pwdhash',
     ];
 
@@ -44,7 +44,7 @@ final class Names
         bestaetigt aktiv gesendet';
 
     /** People, and what belongs to one of them. Beside "name" they make it somebody's name. */
-    private const string PEOPLE = 'person persons people user users customer customers client clients contact contacts member members employee employees staff patient patients student students teacher teachers doctor doctors guest guests
+    private const string PEOPLE = 'person persons people user users customer customers client clients contact contacts member members employee employees staff patient patients student students teacher teachers doctor doctors guest guests address
         visitor visitors buyer buyers seller sellers subscriber subscribers applicant applicants candidate candidates participant participants attendee attendees passenger passengers driver drivers tenant tenants owner owners author authors
         recipient recipients sender receiver holder parent parents child children guardian guardians donor donors volunteer volunteers lead leads player players billing shipping addresses addressbook profile profiles
         kunde kunden benutzer nutzer mitarbeiter mitglied mitglieder kontakt kontakte personen patienten schueler lehrer gast gaeste empfaenger absender besteller bewerber teilnehmer mieter inhaber autor ansprechpartner adressen
@@ -77,7 +77,8 @@ final class Names
             array_shift($words);
         }
         // Alone it is a password, but a boarding pass is none.
-        $kind = $words === ['pass'] ? Kind::Secret : self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
+        // The lines of an address, one of a text elsewhere
+        $kind = $words === ['pass'] ? Kind::Secret : ($words === ['line'] && self::ofPeople($table->name) ? Kind::Street : null) ?? self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
 
         return $kind !== null && self::fits($kind, $column) ? $kind : null;
     }

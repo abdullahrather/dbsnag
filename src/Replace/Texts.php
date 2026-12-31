@@ -35,11 +35,12 @@ final class Texts
         }
     }
 
-    public function replace(string $text): string
+    /** @param list<Kind> $kinds what is known to stand in this column, so that unusual spellings of it count too */
+    public function replace(string $text, array $kinds = []): string
     {
         $new = '';
         $done = 0;
-        foreach ($this->hits($text) as $hit) {
+        foreach ($this->hits($text, $kinds) as $hit) {
             if ($hit->offset < $done) {
                 continue;
             }
@@ -50,13 +51,49 @@ final class Texts
         return $new.substr($text, $done);
     }
 
-    /** @return list<Hit> from left to right; of two that begin together, the longer one first */
-    private function hits(string $text): array
+    /**
+     * @param  list<Kind>  $kinds
+     * @return list<Hit> from left to right; of two that begin together, the longer one first
+     */
+    private function hits(string $text, array $kinds): array
     {
         $hits = [...Patterns::in($text), ...Streets::in($text), ...People::in($text), ...$this->names($text)];
+        foreach ($this->loose($text, $kinds) as $loose) {
+            foreach ($hits as $hit) {
+                if ($loose->offset < $hit->offset + strlen($hit->text) && $hit->offset < $loose->offset + strlen($loose->text)) {
+                    continue 2;
+                }
+            }
+            $hits[] = $loose;
+        }
         usort($hits, static fn (Hit $a, Hit $b): int => [$a->offset, -strlen($a->text)] <=> [$b->offset, -strlen($b->text)]);
 
         return $hits;
+    }
+
+    /**
+     * @param  list<Kind>  $kinds
+     * @return iterable<Hit>
+     */
+    private function loose(string $text, array $kinds): iterable
+    {
+        $word = "\p{Lu}[\p{L}\p{M}'’.-]*[\p{L}\p{M}.]";
+        foreach ($kinds as $kind) {
+            $pattern = match ($kind) {
+                // Any seven digits or more, but no date
+                Kind::Phone => '(?!(?:19|20)\d\d-\d\d-\d\d|\d\d?[.\/]\d\d?[.\/](?:19|20)\d\d)[+(]{0,2}\d(?:[ .\/()x-]{0,3}\d){6,16}',
+                Kind::Street => "$word(?: $word){0,3},? \d{1,4}(?:[ ]?[a-zA-Z](?![\p{L}\p{N}]))?(?: ?[-\/] ?\d{1,4})?|\d{1,5}[a-zA-Z]?,? $word(?: $word){0,3}",
+                Kind::FullName => "$word(?: $word){1,2}",
+                default => null,
+            };
+            if ($pattern === null || ! mb_check_encoding($text, 'UTF-8')) {
+                continue;
+            }
+            preg_match_all('/(?<![\p{L}\p{N}@_.\/-])(?:'.$pattern.')(?![\p{L}\p{N}@_])/u', $text, $matches, PREG_OFFSET_CAPTURE);
+            foreach ($matches[0] as [$found, $offset]) {
+                yield new Hit($kind, $offset, $found);
+            }
+        }
     }
 
     /** @return iterable<Hit> */

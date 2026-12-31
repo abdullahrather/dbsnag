@@ -26,6 +26,8 @@ final class Place
 
     private int $roles = 0;
 
+    private int $words = 0;
+
     /** @param Kind|null $named what the name says */
     public function __construct(private readonly string $table, private readonly string $column, private readonly ?Kind $named) {}
 
@@ -36,6 +38,7 @@ final class Place
             return;
         }
         $this->count++;
+        $this->words += 1 + substr_count($value, ' ');
         if (count($this->different) < 10) {
             $this->different[hash('xxh128', $value)] = true;
         }
@@ -71,7 +74,7 @@ final class Place
 
         foreach ([Kind::Email, Kind::Iban, Kind::Card, Kind::Phone, Kind::Ip] as $kind) {
             $share = $this->share($kind);
-            if ($share < 0.5) {
+            if ($share < ($this->isShort($kind) ? 0.1 : 0.5)) {
                 continue;
             }
             $certainty = match (true) {
@@ -87,7 +90,7 @@ final class Place
             return [$make($this->named, ...$this->byName($this->named))];
         }
         // One or two values that happen to be names, such as a status "Max", say nothing about a column.
-        foreach (count($this->different) < 3 ? [] : [[Kind::Street, 0.4], [Kind::FullName, 0.4], [Kind::FirstName, 0.5], [Kind::LastName, 0.4]] as [$kind, $least]) {
+        foreach (count($this->different) < 3 ? [] : [[Kind::Street, $this->isShort(Kind::Street) ? 0.1 : 0.4], [Kind::FullName, $this->isShort(Kind::FullName) ? 0.2 : 0.4], [Kind::FirstName, 0.5], [Kind::LastName, 0.4]] as [$kind, $least]) {
             if ($this->share($kind) >= $least) {
                 return [$make($kind, Certainty::Likely, $this->percent($this->share($kind)).' of the values look like it')];
             }
@@ -100,13 +103,37 @@ final class Place
             if ($number > 0) {
                 $findings[] = $make($kind, match ($kind) {
                     Kind::Email, Kind::Iban, Kind::Card => Certainty::Sure,
-                    Kind::FullName => $number > 1 ? Certainty::Likely : Certainty::Possible,
+                    // A few names among short values are those of companies, products or places.
+                    Kind::FullName => $number > 1 && ! $this->isShort(Kind::FullName) ? Certainty::Likely : Certainty::Possible,
                     default => Certainty::Likely,
                 }, "$number of $this->count values contain it", true);
             }
         }
 
         return $findings;
+    }
+
+    /** Beside first names, a column of single words with some last names among them holds last names, just unusual ones. */
+    public function lastNames(): ?Finding
+    {
+        return $this->named === null && count($this->different) >= 3 && $this->words < 1.5 * $this->count && $this->share(Kind::LastName) >= 0.05
+            ? new Finding($this->table, $this->column, null, Kind::LastName, Certainty::Likely, false, 'stands beside first names, and '.$this->percent($this->share(Kind::LastName)).' of the values look like it')
+            : null;
+    }
+
+    /**
+     * Values and no texts. When some of them are phone numbers, the others are too, only written in another way. Short
+     * notes are told apart by the different things that stand in them.
+     */
+    private function isShort(Kind $kind): bool
+    {
+        foreach ([Kind::Email, Kind::Phone, Kind::Iban, Kind::Card, Kind::Ip] as $other) {
+            if ($other !== $kind && isset($this->inside[$other->value])) {
+                return false;
+            }
+        }
+
+        return $this->words <= 6 * $this->count;
     }
 
     /** @return array{Certainty, string} */

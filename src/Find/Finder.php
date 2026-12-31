@@ -66,6 +66,15 @@ final readonly class Finder
             }
         }
 
+        $found = array_map(static fn (Finding $finding): string => $finding->column, array_filter($findings, static fn (Finding $finding): bool => $finding->path === null && $finding->certainty !== Certainty::Possible));
+        $kinds = array_map(static fn (Finding $finding): Kind => $finding->kind, $findings);
+        if (in_array(Kind::FirstName, $kinds, true) && ! in_array(Kind::LastName, $kinds, true)) {
+            foreach (array_diff(array_keys($places), $found) as $name) {
+                $finding = $places[$name]['']->lastNames();
+                $findings = $finding === null ? $findings : [...$findings, $finding];
+            }
+        }
+
         return [$findings, $read, $all];
     }
 

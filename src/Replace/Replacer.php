@@ -19,7 +19,7 @@ final class Replacer
 {
     private const array NUMBERS = ['tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double', 'year'];
 
-    /** @var array<string, array<string, array<string, Kind|null>>> by table, column and path; null for texts with data inside */
+    /** @var array<string, array<string, array<string, Kind|list<Kind>>>> by table, column and path; a list for texts with data inside */
     private array $plan = [];
 
     /** @var array<string, array<string, int|null>> the length a value may have, where linked columns allow different ones */
@@ -38,13 +38,14 @@ final class Replacer
         $this->texts = new Texts($fake);
         foreach ($scan->findings as $finding) {
             $path = $finding->path ?? '';
+            $before = $this->plan[$finding->table][$finding->column][$path] ?? [];
             if ($finding->certainty === Certainty::Possible) {
                 // Whatever the column is: an address in it could get mail from a test. But 10.2.3.4 may be a version.
                 if ($finding->kind !== Kind::Ip) {
-                    $this->plan[$finding->table][$finding->column][$path] ??= null;
+                    $this->plan[$finding->table][$finding->column][$path] = $before;
                 }
             } elseif ($finding->inside) {
-                $this->plan[$finding->table][$finding->column][$path] ??= null;
+                $this->plan[$finding->table][$finding->column][$path] = is_array($before) ? [...$before, $finding->kind] : $before;
             } else {
                 $this->plan[$finding->table][$finding->column][$path] = $finding->kind;
             }
@@ -78,8 +79,9 @@ final class Replacer
                         $a = [$table->name, $column];
                         $b = [$key->otherTable, $key->otherColumns[$i]];
                         foreach ([[$a, $b], [$b, $a]] as [[$fromTable, $from], [$toTable, $to]]) {
-                            if (isset($this->plan[$fromTable][$from][''])) {
-                                $this->plan[$toTable][$to][''] ??= $this->plan[$fromTable][$from][''];
+                            $kind = $this->plan[$fromTable][$from][''] ?? null;
+                            if ($kind instanceof Kind && ! ($this->plan[$toTable][$to][''] ?? null) instanceof Kind) {
+                                $this->plan[$toTable][$to][''] = $kind;
                             }
                             if (isset($this->unique[$fromTable][$from])) {
                                 $this->unique[$toTable][$to] = true;
@@ -97,10 +99,13 @@ final class Replacer
     public function learn(Database $source): void
     {
         foreach ($this->schema->tables as $table) {
-            $names = array_filter(
-                array_map(static fn (array $paths): ?Kind => $paths[''] ?? null, $this->plan[$table->name] ?? []),
-                static fn (?Kind $kind): bool => in_array($kind, [Kind::FirstName, Kind::LastName, Kind::FullName], true),
-            );
+            $names = [];
+            foreach ($this->plan[$table->name] ?? [] as $column => $paths) {
+                $kind = $paths[''] ?? null;
+                if ($kind === Kind::FirstName || $kind === Kind::LastName || $kind === Kind::FullName) {
+                    $names[$column] = $kind;
+                }
+            }
             if ($names === []) {
                 continue;
             }
@@ -136,9 +141,9 @@ final class Replacer
         if ($paths === [] && ! ($isText && isset($this->partly[$table->name]))) {
             return $value;
         }
-        $kind = $paths[''] ?? null;
+        $kind = $paths[''] ?? [];
         if (in_array($column->type, self::NUMBERS, true)) {
-            return $kind === null ? $value : $this->fake->number($kind, $value);
+            return $kind instanceof Kind ? $this->fake->number($kind, $value) : $value;
         }
         if ($isText && Json::is($value)) {
             // Fields that no row had when the table was looked at, or too many to tell them apart
@@ -148,17 +153,17 @@ final class Replacer
                 if (! array_key_exists($path, $paths) && ! $isNew) {
                     return null;
                 }
-                $kind = array_key_exists($path, $paths) ? $paths[$path] : Names::kind(new Table($of === '' ? $table->name : $of, [], [], [], []), new Column($name, $isNumber ? 'bigint' : 'varchar', null, true, false, ''));
+                $kind = array_key_exists($path, $paths) ? $paths[$path] : Names::kind(new Table($of === '' ? $table->name : $of, [], [], [], []), new Column($name, $isNumber ? 'bigint' : 'varchar', null, true, false, '')) ?? [];
 
                 return match (true) {
-                    $isNumber => $kind === null ? null : $this->fake->number($kind, $text),
-                    $kind === null => $this->texts->replace($text),
+                    $isNumber => $kind instanceof Kind ? $this->fake->number($kind, $text) : null,
+                    is_array($kind) => $this->texts->replace($text, $kind),
                     default => $this->fake->value($kind, $text),
                 };
             });
         }
-        if ($kind === null) {
-            return $isText ? $this->texts->replace($value) : $value;
+        if (is_array($kind)) {
+            return $isText ? $this->texts->replace($value, $kind) : $value;
         }
 
         return $this->fake->value($kind, $value, $column->isText() || str_ends_with($column->type, 'binary') ? $this->lengths[$table->name][$column->name] ?? null : null, isset($this->unique[$table->name][$column->name]));

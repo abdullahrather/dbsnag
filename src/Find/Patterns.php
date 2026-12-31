@@ -58,7 +58,7 @@ final class Patterns
         if (preg_match('/\d/', $text) !== 1) {
             return;
         }
-        yield from self::matches(Kind::Iban, '/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]){11,30}(?![\p{L}\p{N}])/ui', $text, self::iban(...));
+        yield from self::ibans($text);
         yield from self::matches(Kind::Card, '/(?<![\p{L}\p{N}.,-])[2-6]\d{3}(?:[ -]?\d){9,15}(?![\p{L}\p{N}-]|[.,]\d)/u', $text, self::card(...));
         yield from self::matches(Kind::Ip, '/(?<![\p{L}\p{N}.:\/-])(?:\d{1,3}\.){3}\d{1,3}(?![\p{L}\p{N}]|\.\d)/u', $text, self::ip(...));
         yield from self::matches(Kind::Ip, '/(?<![\p{L}\p{N}:.])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\p{L}\p{N}:])/ui', $text, self::ip(...));
@@ -66,6 +66,18 @@ final class Patterns
         yield from self::matches(Kind::Phone, '/(?<![\p{L}\p{N}+.,\/-])(?:\+|00)[1-9]\d{0,2}[ .\/-]?(?:\(0?\)[ .-]?)?(?:\(\d{1,5}\)[ .-]?)?\d(?:[ .\/-]{0,3}\d){5,13}(?![\p{L}\p{N}])/u', $text, self::phone(...));
         yield from self::matches(Kind::Phone, '/(?<![\p{L}\p{N}+.,\/-])(?:\(0\d{1,5}\)[ .-]?|0\d{1,5}[ \/-]{1,3})\d(?:[ .\/-]?\d){4,10}(?![\p{L}\p{N}])/u', $text, self::phone(...));
         yield from self::matches(Kind::Phone, '/(?<![\p{L}\p{N}+.,\/-])(?:\([2-9]\d{2}\) ?|[2-9]\d{2}[.-])[2-9]\d{2}[.-]\d{4}(?![\p{L}\p{N}]|[.-]\d)/u', $text);
+    }
+
+    /** @return iterable<Hit> */
+    private static function ibans(string $text): iterable
+    {
+        // The country says where it ends. The words behind it could belong to it as well: DE89 … 00 may be.
+        foreach (self::matches(Kind::Iban, '/(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?=[ -]?[A-Z0-9]{2})/ui', $text) as $start) {
+            $rest = (self::IBAN_LENGTHS[strtoupper(substr($start->text, 0, 2))] ?? 4) - 4;
+            if ($rest > 0 && preg_match('/\G.{4}(?:[ -]?[A-Z0-9]){'.$rest.'}(?![\p{L}\p{N}])/ui', $text, $match, 0, $start->offset) === 1 && self::iban($match[0])) {
+                yield new Hit(Kind::Iban, $start->offset, $match[0]);
+            }
+        }
     }
 
     /**
