@@ -45,7 +45,7 @@ final readonly class Finder
             }
         }
         $all = (int) ($this->database->rows('SELECT COUNT(*) AS number FROM '.Database::name($table->name))[0]['number'] ?? 0);
-        $read = 0;
+        $read = $select === [] ? $all : 0; // Without texts, the names are all there is to see.
         if ($select !== []) {
             foreach ($this->database->each('SELECT '.implode(', ', $select).' FROM '.Database::name($table->name).$this->part($table, $all)) as $row) {
                 $read++;
