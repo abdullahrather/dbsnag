@@ -49,7 +49,7 @@ final readonly class Database
                 sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $address->host, $address->port, $address->database),
                 $address->user,
                 $address->password,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => true, PDO::ATTR_STRINGIFY_FETCHES => true, PDO::ATTR_TIMEOUT => 10],
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => true, PDO::ATTR_STRINGIFY_FETCHES => true, PDO::ATTR_TIMEOUT => 10, PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false],
             );
         } catch (PDOException $e) {
             throw new Problem("I can't connect to $address: ".self::reason($e));
@@ -97,7 +97,7 @@ final readonly class Database
     public function each(string $sql, array $values = []): Generator
     {
         try {
-            $statement = $this->pdo->prepare($sql, [PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false]);
+            $statement = $this->pdo->prepare($sql);
             $statement->execute(array_values($values));
         } catch (PDOException $e) {
             throw new Problem("$this->address: ".self::reason($e));

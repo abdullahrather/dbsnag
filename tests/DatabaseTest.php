@@ -83,4 +83,23 @@ final class DatabaseTest extends DatabaseTestCase
 
         Database::source($this->create())->rows('SELECT 1 FROM nowhere');
     }
+
+    public function test_a_large_table_does_not_have_to_fit_into_memory(): void
+    {
+        $address = $this->create('CREATE TABLE files (id INT AUTO_INCREMENT PRIMARY KEY, body MEDIUMTEXT)');
+        $target = Database::target($address);
+        for ($i = 0; $i < 100; $i++) {
+            $target->run("INSERT INTO files (body) VALUES (REPEAT('x', 200000))");
+        }
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        $count = 0;
+        foreach (Database::source($address)->each('SELECT body FROM files') as $row) {
+            $count += strlen((string) $row['body']) === 200_000 ? 1 : 0;
+        }
+
+        self::assertSame(100, $count);
+        self::assertLessThan(3_000_000, memory_get_peak_usage() - $before, 'All rows together have 20 million bytes.');
+    }
 }
