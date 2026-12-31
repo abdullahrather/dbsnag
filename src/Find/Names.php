@@ -164,9 +164,14 @@ final class Names
     private static function words(string $name): array
     {
         $name = (string) preg_replace(['/(?<=[\p{Ll}\d])(?=\p{Lu})/u', '/(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u'], ' ', $name);
-        $name = strtr(mb_strtolower($name), self::ACCENTS);
 
-        return preg_split('/[^a-z]+/', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return preg_split('/[^a-z]+/', self::plain($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /** In lower case and without accents: Jürgen and JUERGEN become the same. */
+    public static function plain(string $text): string
+    {
+        return strtr(mb_strtolower($text), self::ACCENTS);
     }
 
     private static function has(string $list, string $word): bool
