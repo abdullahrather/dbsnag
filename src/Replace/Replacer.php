@@ -11,6 +11,7 @@ use Dbsnag\Find\Certainty;
 use Dbsnag\Find\Kind;
 use Dbsnag\Find\Names;
 use Dbsnag\Find\Scan;
+use Dbsnag\ForeignKey;
 use Dbsnag\Json;
 use Dbsnag\Problem;
 use Dbsnag\Schema;
@@ -34,7 +35,7 @@ final class Replacer
     /** @var array<string, true> tables of which only a part was looked at */
     private array $partly = [];
 
-    /** @var array<string, array<string, Answer>> what a person said to keep or to empty */
+    /** @var array<string, array<string, Answer>> what a person said about the column as a whole */
     private array $said = [];
 
     private readonly Texts $texts;
@@ -73,7 +74,7 @@ final class Replacer
                 if ($answer instanceof Kind) {
                     self::check($answer, $table, $column);
                     $this->plan[$table->name][$column->name][''] = $answer;
-                } elseif ($answer === Answer::Keep || $answer === Answer::Empty) {
+                } elseif ($answer === Answer::Keep || $answer === Answer::Empty || $answer === Answer::Filler) {
                     unset($this->plan[$table->name][$column->name]['']);
                     $this->said[$table->name][$column->name] = $answer;
                 } elseif ($answer === Answer::Text) {
@@ -84,9 +85,11 @@ final class Replacer
         }
         foreach ($schema->tables as $table) {
             foreach ($this->said[$table->name] ?? [] as $column => $answer) {
-                if ($answer === Answer::Empty) {
-                    $this->checkEmpty($table, $table->columns[$column]);
-                }
+                match ($answer) {
+                    Answer::Empty => $this->checkEmpty($table, $table->columns[$column]),
+                    Answer::Filler => $this->checkFiller($table, $table->columns[$column]),
+                    default => null,
+                };
             }
         }
         $this->link();
@@ -111,6 +114,21 @@ final class Replacer
         if (! $column->nullable && (! $isText || isset($this->unique[$table->name][$column->name]))) {
             throw new Problem("The settings say \"empty\" for $table->name.$column->name, but the column needs a value.");
         }
+    }
+
+    private function checkFiller(Table $table, Column $column): void
+    {
+        if (! self::isText($column)) {
+            throw new Problem("The settings say \"filler\" for $table->name.$column->name, but it holds no texts.");
+        }
+        if (isset($this->unique[$table->name][$column->name]) || array_filter($table->foreignKeys, static fn (ForeignKey $key): bool => in_array($column->name, $key->columns, true)) !== []) {
+            throw new Problem("The settings say \"filler\" for $table->name.$column->name, but its values have to be different or are linked to others. \"ID number\" keeps that.");
+        }
+    }
+
+    private static function isText(Column $column): bool
+    {
+        return $column->isText() || $column->type === 'json' || str_ends_with($column->type, 'blob') || str_ends_with($column->type, 'binary');
     }
 
     /** What a foreign key connects has to get the same values, so both sides are treated alike. */
@@ -177,7 +195,9 @@ final class Replacer
             $said = $this->said[$table->name][$name] ?? null;
             if ($said === Answer::Empty) {
                 $row[$name] = $value === null || $table->columns[$name]->nullable ? null : '';
-            } elseif ($said === null && $value !== null && $value !== '') {
+            } elseif ($said === Answer::Filler && $value !== null && ! Json::is($value)) {
+                $row[$name] = $this->fake->filler($value, $table->columns[$name]->length);
+            } elseif ($said !== Answer::Keep && $value !== null && $value !== '') {
                 $row[$name] = $this->value($table, $table->columns[$name], $value);
             }
         }
@@ -188,8 +208,8 @@ final class Replacer
     private function value(Table $table, Column $column, string $value): string
     {
         $paths = $this->plan[$table->name][$column->name] ?? [];
-        $isText = $column->isText() || $column->type === 'json' || str_ends_with($column->type, 'blob') || str_ends_with($column->type, 'binary');
-        if ($paths === [] && ! ($isText && isset($this->partly[$table->name]))) {
+        $isText = self::isText($column);
+        if ($paths === [] && ! isset($this->said[$table->name][$column->name]) && ! ($isText && isset($this->partly[$table->name]))) {
             return $value;
         }
         $kind = $paths[''] ?? [];
@@ -207,6 +227,9 @@ final class Replacer
                 }
                 if ($said === Answer::Empty) {
                     return $isNumber ? '0' : '';
+                }
+                if ($said === Answer::Filler) {
+                    return $isNumber ? $this->fake->number(Kind::IdNumber, $text) : $this->fake->filler($text);
                 }
                 $kind = $said === Answer::Text ? (is_array($paths[$path] ?? null) ? $paths[$path] : []) : $said;
                 $kind ??= array_key_exists($path, $paths) ? $paths[$path] : Names::kind(new Table($of === '' ? $table->name : $of, [], [], [], []), new Column($name, $isNumber ? 'bigint' : 'varchar', null, true, false, '')) ?? [];

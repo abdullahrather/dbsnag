@@ -144,6 +144,17 @@ final class FakeTest extends TestCase
         self::assertSame([], array_filter(range(1000, 9999), static fn (int $code): bool => $fake->value(Kind::Postcode, (string) $code) === (string) $code));
     }
 
+    public function test_filler_keeps_only_the_form_of_a_text(): void
+    {
+        $fake = new Fake(new Key('test'));
+        $text = '<p class="x">Anna Bérg, Lindenweg 71: <anna@firma.de></p>';
+
+        self::assertMatchesRegularExpression('~^<p [a-z]+="[a-z]+">[A-Z][a-z]+ [A-Z][a-z]+, [A-Z][a-z]+ \d\d: <[a-z]+ [a-z]+\.[a-z]+></p>$~', $fake->filler($text));
+        self::assertDoesNotMatchRegularExpression('/anna|b.rg|linden|firma/iu', $fake->filler($text));
+        self::assertSame($fake->filler($text), $fake->filler($text));
+        self::assertSame(9, mb_strlen($fake->filler('Aé Bé Cé Dé', 9)));
+    }
+
     public function test_nothing_stays_nothing(): void
     {
         foreach (Kind::cases() as $kind) {

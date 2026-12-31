@@ -118,10 +118,11 @@ final class Shape
         }
 
         return match (true) {
+            // No search finds every spelling of a name or a street in the middle of a text.
+            $findings !== [] => 'longer texts with '.implode(', ', array_unique(array_map(static fn (Finding $finding): string => $finding->kind->value, $findings))).' in them, where an unusual spelling can go unnoticed',
             $this->machine === $this->count, Names::isTechnical($this->column) => null,
             count($this->different) <= self::CHOICES && $this->count >= self::OFTEN * count($this->different) => null,
-            // Here a name that isn't recognised would stand among others that are.
-            $this->words > 6 * $this->count && ($findings !== [] || $this->count >= self::MANY) => null,
+            $this->words > 6 * $this->count && $this->count >= self::MANY => null,
             default => "nothing recognised, such as $this->example",
         };
     }

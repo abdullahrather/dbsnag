@@ -83,7 +83,7 @@ final class SettingsTest extends TestCase
         yield 'no JSON' => ['{', 'no valid JSON'];
         yield 'something else' => ['{"table": {}}', 'have to look like'];
         yield 'no columns' => ['{"tables": {"members": "keep"}}', 'have to name its columns'];
-        yield 'a wrong word' => ['{"tables": {"members": {"town": "citty"}}}', "I don't understand the setting of members.town. It can be one of: keep, text, empty, email"];
+        yield 'a wrong word' => ['{"tables": {"members": {"town": "citty"}}}', "I don't understand the setting of members.town. It can be one of: keep, text, filler, empty, email"];
         yield 'no word' => ['{"tables": {"members": {"town": {"a": 1}}}}', "I don't understand the setting of members.town."];
     }
 }
