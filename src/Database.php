@@ -17,6 +17,12 @@ final readonly class Database
     /** Without this, dates such as 0000-00-00 can't be copied, and a row with the number 0 would get a new one. */
     public const string SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
 
+    /** Written as hex: as text, the server would check or convert the bytes. */
+    private const array BINARY = [
+        'binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob', 'vector',
+        'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection',
+    ];
+
     private function __construct(private PDO $pdo, public Address $address) {}
 
     /** The database to copy: the server itself refuses every write, and all reads show the same moment. */
@@ -110,6 +116,21 @@ final readonly class Database
     public function quote(string $value): string
     {
         return (string) $this->pdo->quote($value);
+    }
+
+    /** A value of a column as it is written in SQL. */
+    public function literal(Column $column, ?string $value): string
+    {
+        if ($value === null) {
+            return 'NULL';
+        }
+
+        // Comes as a number. Between quotes it would be taken for characters.
+        if ($column->type === 'bit' && ctype_digit($value)) {
+            return $value;
+        }
+
+        return in_array($column->type, self::BINARY, true) ? "x'".bin2hex($value)."'" : $this->quote($value);
     }
 
     public static function name(string $name): string

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dbsnag;
 
 use Closure;
+use Dbsnag\Choose\Choice;
 
 /** Copies the tables of one database into another one that is still empty. */
 final readonly class Copier
@@ -14,14 +15,8 @@ final readonly class Copier
 
     private const int BYTES = 1_000_000;
 
-    /** Written as hex: as text, the server would check or convert the bytes. */
-    private const array BINARY = [
-        'binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob', 'vector',
-        'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection',
-    ];
-
     /** @param Closure(Table, array<string, string|null>): array<string, string|null>|null $change  gets each row before it is written */
-    public function __construct(private Database $source, private Database $target, private ?Closure $change = null) {}
+    public function __construct(private Database $source, private Database $target, private ?Closure $change = null, private Choice $choice = new Choice([])) {}
 
     /**
      * @param  Closure(string, int): void|null  $progress  gets each finished table with its number of rows
@@ -45,27 +40,25 @@ final readonly class Copier
 
     private function rows(Table $table): int
     {
-        $columns = array_filter($table->columns, static fn (Column $column): bool => ! $column->generated);
-        if ($columns === []) {
+        $columns = $table->written();
+        $select = $table->select();
+        if ($select === []) {
             return 0;
         }
         $names = array_map(static fn (Column $column): string => Database::name($column->name), $columns);
-        // MySQL shows only six digits of a FLOAT. Adding zero turns it into a DOUBLE, which is shown in full.
-        $select = array_map(static fn (Column $column): string => $column->type === 'float' ? Database::name($column->name).' + 0e0 AS '.Database::name($column->name) : Database::name($column->name), $columns);
-        $from = ' FROM '.Database::name($table->name);
         $insert = 'INSERT INTO '.Database::name($table->name).' ('.implode(', ', $names).') VALUES ';
 
         $count = 0;
         $batch = [];
         $bytes = 0;
         $this->target->run('START TRANSACTION');
-        foreach ($this->source->each('SELECT '.implode(', ', $select).$from) as $row) {
+        foreach ($this->choice->each($this->source, $table, $select) as $row) {
             if ($this->change !== null) {
                 $row = ($this->change)($table, $row);
             }
             $values = [];
             foreach ($columns as $column) {
-                $values[] = $this->literal($column, $row[$column->name]);
+                $values[] = $this->target->literal($column, $row[$column->name]);
             }
             $line = '('.implode(', ', $values).')';
             if ($batch !== [] && (count($batch) === self::ROWS || $bytes + strlen($line) > self::BYTES)) {
@@ -83,19 +76,5 @@ final readonly class Copier
         $this->target->run('COMMIT');
 
         return $count;
-    }
-
-    private function literal(Column $column, ?string $value): string
-    {
-        if ($value === null) {
-            return 'NULL';
-        }
-
-        // Comes as a number. Between quotes it would be taken for characters.
-        if ($column->type === 'bit' && ctype_digit($value)) {
-            return $value;
-        }
-
-        return in_array($column->type, self::BINARY, true) ? "x'".bin2hex($value)."'" : $this->target->quote($value);
     }
 }
