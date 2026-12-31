@@ -35,7 +35,11 @@ php dbsnag.phar scan --save   # what is personal? writes its questions into dbsn
 php dbsnag.phar copy          # once the questions are answered
 ```
 
-Or with Composer: `composer global require abdullahrather/dbsnag`.
+Or with Composer: `composer global require abdullahrather/dbsnag`. Or with Docker, which is also the fastest:
+
+```bash
+docker run --rm --network host -u "$(id -u)" -v "$PWD:/work" -e DBSNAG_FROM -e DBSNAG_TO ghcr.io/abdullahrather/dbsnag scan --save
+```
 
 `scan` lists what it found and asks about the rest. It shows the form of a value, never the value:
 

@@ -145,3 +145,32 @@ jobs:
           grep -q 'No replaced value is left' "$GOOD"
           test "$OUTCOME" = failure
           grep -q 'still holds personal data' "$BAD"
+
+  image:
+    name: The Docker image works
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      server:
+        image: mariadb:11.8
+        env:
+          MYSQL_ROOT_PASSWORD: root # only for this test server
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mariadb-admin ping -h127.0.0.1 -proot"
+          --health-interval 3s --health-retries 40
+    env:
+      MYSQL_PWD: root
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --build-arg VERSION=9.9.9 -t dbsnag .
+      - run: test "$(docker run --rm dbsnag --version)" = "dbsnag 9.9.9"
+      - name: It makes a copy, with the settings and the report in this folder
+        run: |
+          mysql -h127.0.0.1 -uroot -e "CREATE DATABASE shop; CREATE DATABASE shop_test;
+            CREATE TABLE shop.customers (id INT PRIMARY KEY, email VARCHAR(90), remark VARCHAR(90));
+            INSERT INTO shop.customers VALUES (1, 'marlene@firma.de', 'Ask marlene@firma.de')"
+          mkdir work && cd work && echo '{"tables": {"customers": {"remark": "text"}}}' > dbsnag.json
+          docker run --rm --network host -u "$(id -u)" -v "$PWD:/work" dbsnag copy --report=report.html mysql://root:root@127.0.0.1/shop mysql://root:root@127.0.0.1/shop_test
+          grep -q 'No replaced value is left' report.html
+          test "$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM shop_test.customers WHERE CONCAT(email, remark) NOT LIKE '%firma%'")" = 1
