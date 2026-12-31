@@ -1,0 +1,35 @@
+# Options and exit codes
+
+```text
+dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--report=F] [--save] [address]
+dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [address] [address of the copy]
+```
+
+An address looks like `mysql://user:password@localhost:3306/shop`. Other programs on the same computer can see what stands on the command line, so an address with a password is better kept in `DBSNAG_FROM` and `DBSNAG_TO`.
+
+| Option | |
+|---|---|
+| `--rows=N` | About how many rows of each table to look at, spread over the whole table. 10,000 if you don't say, 0 for all. `copy` always replaces in all rows. |
+| `--settings=F` | [The settings file](settings.md), `dbsnag.json` if you don't say. |
+| `--report=F` | Writes the report into a file too, as `.json` for programs or `.html` for people. |
+| `--save` | Writes the open questions into the settings file. |
+
+| Exit code of `copy` | |
+|---|---|
+| 0 | The copy is made, and none of the replaced values is in it. |
+| 1 | The copy is made, but it still holds real values. Don't pass it on. |
+| 2 | Nothing was copied, or it broke off: an open question, no connection, a target that isn't empty. |
+
+## What it needs
+
+- PHP 8.3 or newer with `pdo_mysql` and `mbstring`, and about 130 MB of memory.
+- A user who may read the source: `SELECT`, `SHOW VIEW` and `TRIGGER`.
+- An empty database for the copy, and a user who may do everything there. It can be on another server.
+
+300,000 rows with a name, an address and a note took 34 seconds on a laptop.
+
+## What it copies
+
+Tables with all keys, views, functions, procedures and triggers. Events are left out, because a test copy shouldn't start jobs by itself. So is code that names the source database, because it would still use the real data. What was left out is listed.
+
+Every copy is made up anew: the key that decides who becomes whom is random and never stored.

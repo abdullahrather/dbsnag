@@ -1,6 +1,6 @@
 {
     "name": "abdullahrather/dbsnag",
-    "description": "Makes a safe test copy of a MySQL database: finds the personal data, replaces it, and shows that none is left",
+    "description": "Makes a test copy of a MySQL database with made-up people: finds the personal data, asks about the rest, replaces it, and checks the copy",
     "type": "library",
     "license": "MIT",
     "keywords": ["mysql", "mariadb", "anonymization", "personal-data", "gdpr", "test-data", "dev"],
