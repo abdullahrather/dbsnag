@@ -36,6 +36,13 @@ final class FinderTest extends DatabaseTestCase
         ));
     }
 
+    public function test_companies_with_a_persons_name_are_no_people(): void
+    {
+        self::assertSame([], $this->find(
+            "CREATE TABLE t (maker VARCHAR(90)); INSERT INTO t VALUES ('Anna Berg GmbH'), ('Martin Weber & Söhne'), ('Thomas Walker Ltd'), ('Lampen AG')"
+        ));
+    }
+
     public function test_rare_data_inside_texts(): void
     {
         $scan = $this->scan("CREATE TABLE t (note TEXT); INSERT INTO t VALUES ('nothing'), ('write to a@example.org or call +49 151 23456789'), ('Marlene Falkenrath rang'), ('for Tobias Okonjo'), ('b@example.org')");

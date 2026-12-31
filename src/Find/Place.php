@@ -46,7 +46,9 @@ final class Place
 
             return;
         }
-        if (strlen($value) <= self::NAME_LENGTH) {
+        // Many companies carry somebody's name. In a longer text a company says nothing about the names beside it.
+        $company = strlen($value) <= self::NAME_LENGTH && People::isCompany($value);
+        if (strlen($value) <= self::NAME_LENGTH && ! $company) {
             foreach ([Kind::FullName->value => People::isFull(...), Kind::FirstName->value => People::isFirst(...), Kind::LastName->value => People::isLast(...), Kind::Street->value => Streets::is(...)] as $name => $is) {
                 if ($is($value)) {
                     $this->whole[$name] = ($this->whole[$name] ?? 0) + 1;
@@ -54,7 +56,7 @@ final class Place
             }
         }
         $kinds = [];
-        foreach ([...Patterns::in($value), ...People::in($value), ...Streets::in($value)] as $hit) {
+        foreach ([...Patterns::in($value), ...$company ? [] : People::in($value), ...Streets::in($value)] as $hit) {
             $kinds[$hit->kind->value] = true;
         }
         foreach (array_keys($kinds) as $name) {
@@ -85,7 +87,7 @@ final class Place
             return [$make($this->named, ...$this->byName($this->named))];
         }
         // One or two values that happen to be names, such as a status "Max", say nothing about a column.
-        foreach (count($this->different) < 3 ? [] : [[Kind::Street, 0.4], [Kind::FullName, 0.4], [Kind::FirstName, 0.6], [Kind::LastName, 0.5]] as [$kind, $least]) {
+        foreach (count($this->different) < 3 ? [] : [[Kind::Street, 0.4], [Kind::FullName, 0.4], [Kind::FirstName, 0.5], [Kind::LastName, 0.4]] as [$kind, $least]) {
             if ($this->share($kind) >= $least) {
                 return [$make($kind, Certainty::Likely, $this->percent($this->share($kind)).' of the values look like it')];
             }
