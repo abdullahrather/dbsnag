@@ -175,7 +175,8 @@ final class PostgresTest extends PostgresTestCase
     public function test_the_structure_arrives_as_it_was(): void
     {
         $from = $this->create(<<<'SQL'
-            CREATE SCHEMA "my crm";
+            CREATE SCHEMA "my crm"; CREATE COLLATION natural_order (provider = icu, locale = 'und-u-kn'); CREATE COLLATION no_case (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
+            CREATE UNLOGGED TABLE hits (word text COLLATE no_case, page text COLLATE natural_order);
             CREATE SEQUENCE numbers INCREMENT 5 START 100 MAXVALUE 100000 CYCLE; SELECT nextval('numbers'), nextval('numbers');
             CREATE FUNCTION next_number() RETURNS bigint LANGUAGE sql AS $$ SELECT nextval('public.numbers') $$;
             CREATE DOMAIN positive AS int DEFAULT 1 NOT NULL CONSTRAINT above CHECK (VALUE > 0);
@@ -196,7 +197,7 @@ final class PostgresTest extends PostgresTestCase
             CREATE PROCEDURE nothing() LANGUAGE sql AS 'SELECT 1';
             INSERT INTO "my crm".people (name, size) VALUES ('Mia', 4), ('Ben', 5);
             INSERT INTO orders VALUES (1, '2025-05-05', 1), (2, '2026-05-05', 2); REFRESH MATERIALIZED VIEW counts;
-            CREATE ROLE dbsnag_reader; CREATE POLICY own_rows ON orders TO dbsnag_reader USING (true); DROP OWNED BY dbsnag_reader; DROP ROLE dbsnag_reader; CREATE POLICY all_rows ON rooms USING (true);
+            CREATE POLICY own_rows ON orders AS RESTRICTIVE FOR UPDATE TO pg_monitor, CURRENT_USER USING (id > 1) WITH CHECK (id > 2); CREATE POLICY all_rows ON rooms USING (true); ALTER TABLE rooms ENABLE ROW LEVEL SECURITY; ALTER TABLE rooms FORCE ROW LEVEL SECURITY;
             SQL);
         $source = Database::source($from);
         $target = Database::target($this->create());
@@ -205,9 +206,11 @@ final class PostgresTest extends PostgresTestCase
         (new Copier($source, $target))->copy($schema);
         $leftOut = $target->engine->extras($source, $target, $schema);
 
-        self::assertSame(['rule for rows all_rows: it names accounts, which often don\'t exist on the other server'], $leftOut);
+        self::assertSame([], $leftOut);
         foreach ([
-            "SELECT n.nspname, c.relname, c.relkind, pg_get_expr(c.relpartbound, c.oid) AS part, obj_description(c.oid, 'pg_class') AS comment FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('public', 'my crm') AND c.relkind <> 'c' ORDER BY 1, 2",
+            'SELECT schemaname, tablename, policyname, permissive, roles::text AS roles, cmd, qual, with_check FROM pg_policies ORDER BY 1, 2, 3',
+            "SELECT collname, collprovider, collisdeterministic::int AS exact FROM pg_collation WHERE collnamespace = 'public'::regnamespace ORDER BY 1",
+            "SELECT n.nspname, c.relname, c.relkind, c.relpersistence, c.relrowsecurity::int AS has_rules, c.relforcerowsecurity::int AS forced, pg_get_expr(c.relpartbound, c.oid) AS part, obj_description(c.oid, 'pg_class') AS comment FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('public', 'my crm') AND c.relkind <> 'c' ORDER BY 1, 2",
             "SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull::int AS filled, a.attcollation::regcollation::text AS collation, pg_get_expr(f.adbin, f.adrelid) AS standard, col_description(c.oid, a.attnum) AS comment FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef f ON f.adrelid = c.oid AND f.adnum = a.attnum WHERE n.nspname IN ('public', 'my crm') AND a.attnum > 0 AND c.relkind IN ('r', 'p', 'v', 'm') ORDER BY 1, a.attnum",
             "SELECT conname, conrelid::regclass::text AS tab, pg_get_constraintdef(oid) AS def, convalidated::int AS valid FROM pg_constraint WHERE connamespace::regnamespace::text IN ('public', '\"my crm\"') ORDER BY 1, 2",
             "SELECT schemaname, indexname, indexdef FROM pg_indexes WHERE schemaname IN ('public', 'my crm') ORDER BY 1, 2",
@@ -228,19 +231,35 @@ final class PostgresTest extends PostgresTestCase
     public function test_what_does_not_fit_or_belong_into_a_copy_is_listed(): void
     {
         $source = Database::source($this->create("CREATE TABLE people (name text CONSTRAINT short CHECK (length(name) < 5)); INSERT INTO people VALUES ('Mia'); CREATE RULE nothing AS ON DELETE TO people DO INSTEAD NOTHING;
-            CREATE AGGREGATE total(int) (sfunc = int4pl, stype = int); CREATE FUNCTION f() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN END'; CREATE EVENT TRIGGER watching ON sql_drop EXECUTE FUNCTION f(); SELECT lo_create(0)"));
+            CREATE AGGREGATE total(int) (sfunc = int4pl, stype = int); CREATE OPERATOR ### (leftarg = int, rightarg = int, function = int4pl); CREATE TEXT SEARCH CONFIGURATION ours (copy = simple); CREATE TYPE pair AS (a int); CREATE CAST (pair AS text) WITH INOUT; CREATE FUNCTION f() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN END'; CREATE EVENT TRIGGER watching ON sql_drop EXECUTE FUNCTION f(); SELECT lo_create(0)"));
         $target = Database::target($this->create());
         $schema = Schema::of($source);
         (new Copier($source, $target, static fn ($table, array $row): array => ['name' => 'Marlene']))->copy($schema);
 
         self::assertSame([
             "condition short: some made-up values don't fit it, so it counts for new rows only",
+            "operator ###: dbsnag doesn't copy operators",
+            "text search ours: dbsnag doesn't copy its settings",
+            "cast from public.pair to text: dbsnag doesn't copy casts",
             "large objects: dbsnag doesn't copy them",
             "event trigger watching: a test copy shouldn't start jobs by itself",
             "rule nothing: dbsnag doesn't copy rules",
             "function total: dbsnag doesn't copy functions over several rows",
         ], $target->engine->extras($source, $target, $schema));
         self::assertSame('Marlene', $target->rows('SELECT name FROM public.people')[0]['name']);
+    }
+
+    public function test_rules_for_an_account_that_is_missing_are_listed_and_hide_nothing(): void
+    {
+        $source = Database::source($this->create('CREATE TABLE people (id int); INSERT INTO people VALUES (1); CREATE POLICY own_rows ON people USING (id = 1); ALTER TABLE people ENABLE ROW LEVEL SECURITY'));
+        $target = Database::target($this->create());
+        $schema = Schema::of($source);
+        (new Copier($source, $target))->copy($schema);
+        // A rule that can't be made, as with an account that only the other server has
+        $target->run('CREATE POLICY own_rows ON public.people USING (true)');
+
+        self::assertCount(1, preg_grep('/^rule for rows own_rows on people: .*already exists/', $target->engine->extras($source, $target, $schema)) ?: []);
+        self::assertSame([['has_rules' => '0']], $target->rows("SELECT relrowsecurity::int AS has_rules FROM pg_class WHERE oid = 'public.people'::regclass"));
     }
 
     public function test_links_between_uuids_are_found(): void

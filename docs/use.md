@@ -43,8 +43,9 @@ Tables with all keys, views, functions, procedures and triggers. Events are left
 ### PostgreSQL
 
 - Tables outside of the schema `public` are called `schema.table`, also in the settings.
-- Schemas, extensions, types, sequences and partitions are copied too. Owners and rights aren't, so everything in the copy belongs to the user who makes it.
-- Left out and listed: policies, rules, foreign tables, event triggers, aggregates and large objects.
+- Schemas, extensions, types, collations, sequences and partitions are copied too. Owners and rights aren't, so everything in the copy belongs to the user who makes it.
+- Policies (`CREATE POLICY`) are copied when the accounts they name exist on the server of the copy. If one is missing, it is listed, and the table shows all its rows.
+- Left out and listed: rules, operators, casts, text search settings, foreign tables, event triggers, aggregates and large objects.
 - A condition (`CHECK`) that made-up values don't fit counts for new rows only.
 - `--replace` also drops the extensions in the copy and installs them again. The user needs the right to do that.
 - Tables with `INHERITS` can't be copied yet. Partitions can.
