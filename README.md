@@ -1,4 +1,4 @@
-# dbsnag
+# <img src="assets/logo.svg" width="40" alt=""> dbsnag
 
 [![CI](https://github.com/abdullahrather/dbsnag/actions/workflows/ci.yml/badge.svg)](https://github.com/abdullahrather/dbsnag/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/abdullahrather/dbsnag)](./LICENSE)
