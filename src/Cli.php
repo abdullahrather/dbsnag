@@ -16,7 +16,7 @@ final readonly class Cli
     private const string HELP = <<<'TEXT'
         Makes a safe test copy of a MySQL or MariaDB database.
 
-        Usage: dbsnag scan [--rows=10000] [address]
+        Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--save] [address]
                dbsnag copy [--rows=10000] [address] [address of the copy]
 
         scan looks for personal data and says where it is. It changes nothing and shows no values.
@@ -26,6 +26,8 @@ final readonly class Cli
                          Better in the variables DBSNAG_FROM and DBSNAG_TO when it holds a password:
                          other programs on this computer can see what stands here.
           --rows=N       about how many rows of each table to look at, 0 for all
+          --settings=F   the file with what you said about your columns, dbsnag.json if there is one
+          --save         write the open questions into that file, for you to answer
           -h, --help     show this help
           -V, --version  show the version
 
@@ -53,9 +55,11 @@ final readonly class Cli
         }
         try {
             if ($first === 'scan') {
-                [$rows, $from] = $this->options(array_slice($arguments, 1), ['DBSNAG_FROM']);
+                [$file, $rest] = $this->file(array_slice($arguments, 1));
+                $isSaved = in_array('--save', $rest, true);
+                [$rows, $from] = $this->options(array_values(array_diff($rest, ['--save'])), ['DBSNAG_FROM']);
 
-                return $this->scan($rows, $from);
+                return $this->scan($rows, $from, $file, $isSaved);
             }
             if ($first === 'copy') {
                 [$rows, $from, $to] = $this->options(array_slice($arguments, 1), ['DBSNAG_FROM', 'DBSNAG_TO']);
@@ -69,6 +73,39 @@ final readonly class Cli
 
             return 2;
         }
+    }
+
+    /**
+     * Takes the name of the settings file out of the arguments.
+     *
+     * @param  list<string>  $arguments
+     * @return array{string, list<string>} the file and the other arguments
+     */
+    private function file(array $arguments): array
+    {
+        $file = 'dbsnag.json';
+        $others = [];
+        foreach ($arguments as $argument) {
+            if (! str_starts_with($argument, '--settings=')) {
+                $others[] = $argument;
+            } else {
+                $file = substr($argument, strlen('--settings='));
+                if (! is_file($file) && ! in_array('--save', $arguments, true)) {
+                    throw new Problem("There is no file $file.");
+                }
+            }
+        }
+
+        return [$file, $others];
+    }
+
+    private function settings(string $file): Settings
+    {
+        if (! is_file($file)) {
+            return Settings::none();
+        }
+
+        return Settings::parse((string) file_get_contents($file));
     }
 
     /**
@@ -98,10 +135,19 @@ final readonly class Cli
         return [$rows, $addresses[0], $addresses[count($addresses) - 1]];
     }
 
-    private function scan(int $rows, Address $from): int
+    private function scan(int $rows, Address $from, string $file, bool $isSaved): int
     {
+        $settings = $this->settings($file);
         $database = Database::source($from);
-        fwrite($this->out, Report::text((new Finder($database, $rows))->scan(Schema::of($database))));
+        $scan = (new Finder($database, $rows))->scan(Schema::of($database));
+        $open = $settings->apply($scan);
+        fwrite($this->out, Report::text($open));
+        if ($isSaved && $open->questions !== []) {
+            if (@file_put_contents($file, $settings->with($scan)) === false) {
+                throw new Problem("I can't write the file $file.");
+            }
+            fwrite($this->out, "\nThe questions are in $file. Write one of these words in place of each text with a ?:\n  ".wordwrap(implode(', ', Settings::allowed()), 100, "\n  ")."\n");
+        }
 
         return 0;
     }
