@@ -51,6 +51,7 @@ final class ScanTest extends DatabaseTestCase
         unlink($file);
         try {
             self::assertSame([2, '', "There is no file $file.\n"], $this->scan("--settings=$file", $address));
+            self::assertSame([2, '', "There is no file dbsnag.json.\n"], $this->scan('--settings=dbsnag.json', $address));
 
             self::assertStringContainsString("The questions are in $file.", $this->scan("--settings=$file", '--save', $address)[1]);
             self::assertStringNotContainsString('Qov', (string) file_get_contents($file));

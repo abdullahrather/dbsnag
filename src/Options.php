@@ -16,7 +16,7 @@ final readonly class Options
      */
     public static function parse(array $arguments, array $variables, bool $canSave): self
     {
-        $given = ['rows' => '10000', 'settings' => 'dbsnag.json', 'report' => null];
+        $given = ['rows' => '10000', 'settings' => null, 'report' => null];
         $isSaved = false;
         $addresses = [];
         foreach ($arguments as $argument) {
@@ -32,7 +32,7 @@ final readonly class Options
                 $addresses[] = $argument;
             }
         }
-        if ($given['settings'] !== 'dbsnag.json' && ! $isSaved && ! is_file((string) $given['settings'])) {
+        if ($given['settings'] !== null && ! $isSaved && ! is_file($given['settings'])) {
             throw new Problem("There is no file {$given['settings']}.");
         }
         $found = [];
@@ -40,6 +40,6 @@ final readonly class Options
             $found[] = Address::parse($addresses[$i] ?? (getenv($variable) ?: throw new Problem("Which database? Give its address or set $variable. See dbsnag --help.")));
         }
 
-        return new self($found, $given['rows'] === '0' ? PHP_INT_MAX : (int) $given['rows'], (string) $given['settings'], $isSaved, $given['report']);
+        return new self($found, $given['rows'] === '0' ? PHP_INT_MAX : (int) $given['rows'], $given['settings'] ?? 'dbsnag.json', $isSaved, $given['report']);
     }
 }
