@@ -7,6 +7,7 @@ namespace Dbsnag\Prove;
 use Closure;
 use Dbsnag\Database;
 use Dbsnag\Json;
+use Dbsnag\Problem;
 use Dbsnag\Schema;
 
 /** Reads the finished copy and looks for the real values that were replaced, wherever they may stand. */
@@ -15,8 +16,8 @@ final readonly class Prover
     /** Types that hold neither texts nor long numbers */
     private const array SHORT = ['tinyint', 'smallint', 'mediumint', 'int', 'bit', 'year', 'date', 'time', 'datetime', 'timestamp', 'float', 'double', 'enum', 'set'];
 
-    /** So many different values are confirmed one by one. More of them are no chance. */
-    private const int CONFIRMED = 1000;
+    /** Of so many different values it is checked whether they are real ones. */
+    private const int CONFIRMED = 100_000;
 
     public function __construct(private Database $copy, private Witness $witness) {}
 
@@ -25,6 +26,7 @@ final readonly class Prover
     {
         $found = [];
         $cells = 0;
+        $isTooMuch = false;
         foreach ($schema->tables as $table) {
             $columns = array_filter($table->columns, static fn ($column): bool => ! in_array($column->type, self::SHORT, true));
             if ($columns === []) {
@@ -37,6 +39,11 @@ final readonly class Prover
                     }
                     $cells++;
                     foreach ($this->recognise($value) as $known) {
+                        if (count($found) === self::CONFIRMED && ! isset($found[$known])) {
+                            $isTooMuch = true;
+
+                            continue;
+                        }
                         $found[$known]["$table->name.$name"] = ($found[$known]["$table->name.$name"] ?? 0) + 1;
                     }
                 }
@@ -44,14 +51,17 @@ final readonly class Prover
         }
         $counts = $this->witness->counts();
         if ($found !== []) {
-            $this->witness->lookFor(array_map(strval(...), array_slice(array_keys($found), 0, self::CONFIRMED)));
+            $this->witness->lookFor(array_map(strval(...), array_keys($found)));
             $again();
         }
         $left = [];
-        foreach (array_slice($found, 0, self::CONFIRMED, true) as $value => $places) {
+        foreach ($found as $value => $places) {
             foreach ($this->witness->isConfirmed((string) $value) ? $places : [] as $place => $number) {
                 $left[$place] = ($left[$place] ?? 0) + $number;
             }
+        }
+        if ($isTooMuch && $left === []) {
+            throw new Problem('The copy is made, but it is too large to say whether real values are left in it. Don\'t pass it on.');
         }
         ksort($left);
 

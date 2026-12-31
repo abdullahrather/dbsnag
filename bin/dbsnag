@@ -3,6 +3,9 @@
 
 declare(strict_types=1);
 
+// For a very large database, the final check needs up to 1 GB, and PHP often stops at 128 MB.
+ini_set('memory_limit', '-1');
+
 foreach ([__DIR__.'/../vendor/autoload.php', __DIR__.'/../../../autoload.php'] as $autoload) {
     if (is_file($autoload)) {
         require $autoload;
