@@ -17,28 +17,26 @@ final readonly class Extras
     public function copy(Schema $schema): array
     {
         $leftOut = [];
-        $views = [];
         foreach ($this->routines() as [$kind, $name]) {
-            $this->create($kind, $name, $leftOut);
+            $leftOut[] = $this->create($kind, $name);
         }
         // A view can use other views. So try all of them, and those that failed once more, as long as that gets further.
-        $open = $schema->views;
+        $views = array_fill_keys($schema->views, '');
         do {
-            $before = count($open);
-            $views = [];
-            foreach ($open as $name) {
-                $this->create('VIEW', $name, $views);
+            $before = count($views);
+            foreach (array_keys($views) as $name) {
+                $views[$name] = $this->create('VIEW', (string) $name);
             }
-            $open = array_values(array_intersect($open, array_keys($views)));
-        } while ($open !== [] && count($open) < $before);
+            $views = array_filter($views, is_string(...));
+        } while ($views !== [] && count($views) < $before);
         foreach ($this->source->rows('SELECT TRIGGER_NAME AS name FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() ORDER BY EVENT_OBJECT_TABLE, ACTION_ORDER') as $row) {
-            $this->create('TRIGGER', (string) $row['name'], $leftOut);
+            $leftOut[] = $this->create('TRIGGER', (string) $row['name']);
         }
         foreach ($this->source->rows('SELECT EVENT_NAME AS name FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() ORDER BY EVENT_NAME') as $row) {
             $leftOut[] = "event {$row['name']}: a test copy shouldn't start jobs by itself";
         }
 
-        return array_values([...$leftOut, ...array_values($views)]);
+        return array_values(array_filter([...$leftOut, ...array_values($views)], is_string(...)));
     }
 
     /** @return list<array{string, string}> */
@@ -51,23 +49,19 @@ final readonly class Extras
         );
     }
 
-    /** @param array<int|string, string> $leftOut */
-    private function create(string $kind, string $name, array &$leftOut): void
+    /** @return string|null why it was left out */
+    private function create(string $kind, string $name): ?string
     {
         $row = $this->source->rows("SHOW CREATE $kind ".Database::name($name))[0] ?? [];
         $sql = $row['Create '.ucfirst(strtolower($kind))] ?? $row['SQL Original Statement'] ?? null;
         $label = strtolower($kind)." $name";
         if ($sql === null) {
-            $leftOut[$name] = "$label: the user of the source database may not read it";
-
-            return;
+            return "$label: the user of the source database may not read it";
         }
         // The account it belongs to often doesn't exist on the other server. Without it, it belongs to whoever makes the copy.
         $sql = (string) preg_replace('/ DEFINER\s*=\s*`(?:[^`]|``)*`@`(?:[^`]|``)*`/', '', $sql, 1);
         if (preg_match('/(?<![\w$`])`?'.preg_quote(str_replace('`', '``', $this->source->address->database), '/').'`?\s*\.\s*[`\w$]/iu', $sql) === 1) {
-            $leftOut[$name] = "$label: it names the source database, so in the copy it would still use the real data";
-
-            return;
+            return "$label: it names the source database, so in the copy it would still use the real data";
         }
         $mode = $row['sql_mode'] ?? null;
         try {
@@ -75,9 +69,10 @@ final readonly class Extras
                 $this->target->run('SET SESSION sql_mode = '.$this->target->quote($mode));
             }
             $this->target->run($sql);
-            unset($leftOut[$name]);
+
+            return null;
         } catch (Problem $e) {
-            $leftOut[$name] = "$label: {$e->getMessage()}";
+            return "$label: {$e->getMessage()}";
         } finally {
             $this->target->run('SET SESSION sql_mode = '.$this->target->quote(Database::SQL_MODE));
         }

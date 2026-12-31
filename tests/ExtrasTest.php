@@ -85,6 +85,14 @@ final class ExtrasTest extends DatabaseTestCase
         self::assertSame([], $copy->rows('SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()'));
     }
 
+    public function test_a_trigger_does_not_hide_a_left_out_function_of_the_same_name(): void
+    {
+        $from = $this->create('CREATE TABLE people (id INT); CREATE TRIGGER x BEFORE INSERT ON people FOR EACH ROW SET NEW.id = 1');
+        Database::target($from)->run("CREATE FUNCTION x() RETURNS INT READS SQL DATA RETURN (SELECT COUNT(*) FROM $from->database.people)");
+
+        self::assertCount(1, $this->copy($from)[1]);
+    }
+
     public function test_events_and_broken_views_are_reported(): void
     {
         [, $leftOut] = $this->copy($this->create(<<<'SQL'
