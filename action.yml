@@ -1,0 +1,56 @@
+name: dbsnag
+description: Makes a test copy of a MySQL or MariaDB database with made-up people instead of the real ones.
+author: Abdullah Rather
+branding:
+  icon: database
+  color: green
+
+inputs:
+  from:
+    description: The database to copy, such as mysql://user:password@host:3306/shop. Keep it in a secret. It is only read.
+    required: true
+  to:
+    description: The empty database the copy goes into.
+    required: true
+  settings:
+    description: The file with what you said about your columns, dbsnag.json if you don't say.
+
+outputs:
+  report:
+    description: The path of the report as HTML. It names tables and columns, but holds no values.
+    value: ${{ steps.copy.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install dbsnag
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        if ! php -r 'exit(PHP_VERSION_ID >= 80300 && extension_loaded("pdo_mysql") ? 0 : 1);'; then
+          echo "::error::dbsnag needs PHP 8.3 or newer with pdo_mysql, for example from shivammathur/setup-php."
+          exit 1
+        fi
+        composer install --no-dev --no-interaction --no-progress --no-scripts --no-plugins --quiet
+
+    - name: Make the copy
+      id: copy
+      shell: bash
+      env:
+        DBSNAG: ${{ github.action_path }}/bin/dbsnag
+        DBSNAG_FROM: ${{ inputs.from }}
+        DBSNAG_TO: ${{ inputs.to }}
+        SETTINGS: ${{ inputs.settings }}
+      run: |
+        out=$(mktemp -d "$RUNNER_TEMP/dbsnag-XXXXXX")
+        code=0
+        php "$DBSNAG" copy ${SETTINGS:+"--settings=$SETTINGS"} "--report=$out/dbsnag.html" 2>&1 | tee "$out/report.txt" || code=${PIPESTATUS[0]}
+        if [ -s "$out/dbsnag.html" ]; then echo "report=$out/dbsnag.html" >> "$GITHUB_OUTPUT"; fi
+        {
+          echo '### dbsnag'
+          echo '<pre>'
+          # GitHub takes at most 1 MiB, and an empty line would end the block.
+          head -c 500000 "$out/report.txt" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/^$/\&nbsp;/'
+          echo '</pre>'
+        } >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"

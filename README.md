@@ -77,6 +77,7 @@ Say where to start, and it takes everything that belongs to these rows and every
 
 ## More
 
+- [A fresh copy every night with the GitHub Action](docs/action.md)
 - [Settings: all answers, smaller copies, links, exceptions](docs/settings.md)
 - [All options and exit codes](docs/use.md)
 - [How accurate it is](docs/accuracy.md)
