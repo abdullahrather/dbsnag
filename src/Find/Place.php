@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dbsnag\Find;
+
+/** Counts what the values of one column or JSON field look like, and draws the conclusion. Keeps no value. */
+final class Place
+{
+    /** Addresses of a job and not of a person */
+    private const string ROLE = '/^(?:info|contact|kontakt|office|support|help|service|sales|shop|admin|webmaster|postmaster|no-?reply|mail|hello|team|billing|orders?|newsletter|marketing|press|jobs)\d*@/i';
+
+    /** Longer ones are texts and no names */
+    private const int NAME_LENGTH = 100;
+
+    private int $count = 0;
+
+    /** @var array<string, true> hashes of the first different values */
+    private array $different = [];
+
+    /** @var array<string, int> by kind */
+    private array $whole = [];
+
+    /** @var array<string, int> by kind */
+    private array $inside = [];
+
+    private int $roles = 0;
+
+    /** @param Kind|null $named what the name says */
+    public function __construct(private readonly string $table, private readonly string $column, private readonly ?Kind $named) {}
+
+    public function add(string $value): void
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return;
+        }
+        $this->count++;
+        if (count($this->different) < 10) {
+            $this->different[hash('xxh128', $value)] = true;
+        }
+        $kind = Patterns::whole($value);
+        if ($kind !== null) {
+            $this->whole[$kind->value] = ($this->whole[$kind->value] ?? 0) + 1;
+            $this->roles += $kind === Kind::Email ? (int) preg_match(self::ROLE, $value) : 0;
+
+            return;
+        }
+        if (strlen($value) <= self::NAME_LENGTH) {
+            foreach ([Kind::FullName->value => People::isFull(...), Kind::FirstName->value => People::isFirst(...), Kind::LastName->value => People::isLast(...)] as $name => $is) {
+                if ($is($value)) {
+                    $this->whole[$name] = ($this->whole[$name] ?? 0) + 1;
+                }
+            }
+        }
+        $kinds = [];
+        foreach ([...Patterns::in($value), ...People::in($value)] as $hit) {
+            $kinds[$hit->kind->value] = true;
+        }
+        foreach (array_keys($kinds) as $name) {
+            $this->inside[$name] = ($this->inside[$name] ?? 0) + 1;
+        }
+    }
+
+    /** @return list<Finding> */
+    public function findings(?string $path): array
+    {
+        $make = fn (Kind $kind, Certainty $certainty, string $reason, bool $inside = false): Finding => new Finding($this->table, $this->column, $path, $kind, $certainty, $inside, $reason);
+
+        foreach ([Kind::Email, Kind::Iban, Kind::Card, Kind::Phone, Kind::Ip] as $kind) {
+            $share = $this->share($kind);
+            if ($share < 0.5) {
+                continue;
+            }
+            $certainty = match (true) {
+                $kind === Kind::Email && $this->roles === $this->whole[$kind->value] => Certainty::Possible,
+                $kind === Kind::Ip && $this->named !== Kind::Ip && stripos($this->column, 'version') !== false => Certainty::Possible,
+                $share >= 0.9 || $this->named === $kind => Certainty::Sure,
+                default => Certainty::Likely,
+            };
+
+            return [$make($kind, $certainty, $this->percent($share).' of the values look like it')];
+        }
+        if ($this->named !== null) {
+            return [$make($this->named, ...$this->byName($this->named))];
+        }
+        // One or two values that happen to be names, such as a status "Max", say nothing about a column.
+        foreach (count($this->different) < 3 ? [] : [[Kind::FullName, 0.4], [Kind::FirstName, 0.6], [Kind::LastName, 0.5]] as [$kind, $least]) {
+            if ($this->share($kind) >= $least) {
+                return [$make($kind, Certainty::Likely, $this->percent($this->share($kind)).' of the values look like it')];
+            }
+        }
+
+        $findings = [];
+        foreach ([Kind::Email, Kind::Iban, Kind::Card, Kind::Phone, Kind::Ip, Kind::FullName] as $kind) {
+            // The few values that are one as a whole stand among others, so they count here too.
+            $number = ($this->inside[$kind->value] ?? 0) + ($kind === Kind::FullName ? 0 : $this->whole[$kind->value] ?? 0);
+            if ($number > 0) {
+                $findings[] = $make($kind, match ($kind) {
+                    Kind::Email, Kind::Iban, Kind::Card => Certainty::Sure,
+                    Kind::FullName => $number > 1 ? Certainty::Likely : Certainty::Possible,
+                    default => Certainty::Likely,
+                }, "$number of $this->count values contain it", true);
+            }
+        }
+
+        return $findings;
+    }
+
+    /** @return array{Certainty, string} */
+    private function byName(Kind $kind): array
+    {
+        if ($this->count === 0) {
+            return [Certainty::Likely, 'the name says so, no text to check'];
+        }
+        $share = $this->share($kind);
+
+        return match (true) {
+            // These have a form, so a column without a single one holds something else.
+            in_array($kind, [Kind::Email, Kind::Ip], true) && $share === 0.0 && ! isset($this->inside[$kind->value]) => [Certainty::Possible, 'the name says so, but no value looks like it'],
+            $share >= 0.2 => [Certainty::Sure, 'the name says so, and '.$this->percent($share).' of the values look like it'],
+            default => [Certainty::Likely, 'the name says so'],
+        };
+    }
+
+    private function share(Kind $kind): float
+    {
+        return $this->count === 0 ? 0.0 : ($this->whole[$kind->value] ?? 0) / $this->count;
+    }
+
+    private function percent(float $share): string
+    {
+        return floor($share * 100).' %';
+    }
+}

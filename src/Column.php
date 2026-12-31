@@ -6,6 +6,8 @@ namespace Dbsnag;
 
 final readonly class Column
 {
+    private const array TEXT = ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext'];
+
     public function __construct(
         public string $name,
         /** Short type in lower case, such as varchar, int, json */
@@ -17,4 +19,9 @@ final readonly class Column
         public bool $generated,
         public string $comment,
     ) {}
+
+    public function isText(): bool
+    {
+        return in_array($this->type, self::TEXT, true);
+    }
 }

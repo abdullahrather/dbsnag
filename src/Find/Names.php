@@ -56,8 +56,6 @@ final class Names
     /** Said of a table that is kept beside the one in use: customers_old */
     private const array ASIDE = ['old', 'new', 'archive', 'archived', 'backup', 'bak', 'copy', 'tmp', 'temp', 'history', 'deleted', 'alt', 'archiv', 'data', 'table', 'tbl'];
 
-    private const array TEXT = ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext'];
-
     private const array ACCENTS = [
         'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ą' => 'a', 'ç' => 'c', 'ć' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ę' => 'e',
         'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ł' => 'l', 'ñ' => 'n', 'ń' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ś' => 's', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ź' => 'z', 'ż' => 'z',
@@ -72,7 +70,7 @@ final class Names
         // Alone it is a password, but a boarding pass is none.
         $kind = $words === ['pass'] ? Kind::Secret : self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
 
-        return $kind !== null && self::fits($kind, $column->type) ? $kind : null;
+        return $kind !== null && self::fits($kind, $column) ? $kind : null;
     }
 
     /** @param list<string> $words */
@@ -148,9 +146,9 @@ final class Names
         return $words !== [] && self::has(self::PEOPLE, $words[count($words) - 1]);
     }
 
-    private static function fits(Kind $kind, string $type): bool
+    private static function fits(Kind $kind, Column $column): bool
     {
-        return in_array($type, self::TEXT, true) || in_array($type, match ($kind) {
+        return $column->isText() || in_array($column->type, match ($kind) {
             Kind::Birthday => ['date', 'datetime', 'timestamp', 'year', 'int', 'bigint'],
             Kind::Phone, Kind::Iban, Kind::Card, Kind::IdNumber => ['bigint', 'decimal'],
             Kind::Postcode => ['smallint', 'mediumint', 'int', 'bigint', 'decimal'],
