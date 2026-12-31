@@ -60,6 +60,28 @@ final class CopyTest extends DatabaseTestCase
         self::assertSame('marlene@firma.de', Database::source($from)->rows('SELECT email FROM people')[0]['email']);
     }
 
+    public function test_it_copies_nothing_before_every_question_is_answered(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, poblacion VARCHAR(90)); INSERT INTO people VALUES (1, 'Qovstad')");
+        $to = $this->create();
+
+        [$code, $out, $err] = $this->cli('copy', self::url($from), self::url($to));
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('people.poblacion: nothing recognised', $out);
+        self::assertStringContainsString('Nothing was copied, because 1 of these places may hold personal data.', $err);
+        self::assertSame([], Database::target($to)->rows('SHOW TABLES'));
+
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        file_put_contents($file, '{"tables": {"people": {"poblacion": "city"}}}');
+        try {
+            self::assertSame(0, $this->cli('copy', "--settings=$file", self::url($from), self::url($to))[0]);
+        } finally {
+            unlink($file);
+        }
+        self::assertNotSame('Qovstad', Database::target($to)->rows('SELECT poblacion FROM people')[0]['poblacion']);
+    }
+
     public function test_it_needs_both_addresses(): void
     {
         $from = self::url($this->create());

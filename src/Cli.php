@@ -17,10 +17,11 @@ final readonly class Cli
         Makes a safe test copy of a MySQL or MariaDB database.
 
         Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--save] [address]
-               dbsnag copy [--rows=10000] [address] [address of the copy]
+               dbsnag copy [--rows=10000] [--settings=dbsnag.json] [address] [address of the copy]
 
         scan looks for personal data and says where it is. It changes nothing and shows no values.
-        copy makes a copy with made-up people into an empty database. It only reads the first one.
+        copy makes a copy with made-up people into an empty database. It only reads the first one, and
+        starts once every question about it is answered: scan --save writes them down.
 
           address        such as mysql://user@localhost:3306/shop
                          Better in the variables DBSNAG_FROM and DBSNAG_TO when it holds a password:
@@ -62,9 +63,10 @@ final readonly class Cli
                 return $this->scan($rows, $from, $file, $isSaved);
             }
             if ($first === 'copy') {
-                [$rows, $from, $to] = $this->options(array_slice($arguments, 1), ['DBSNAG_FROM', 'DBSNAG_TO']);
+                [$file, $rest] = $this->file(array_slice($arguments, 1));
+                [$rows, $from, $to] = $this->options($rest, ['DBSNAG_FROM', 'DBSNAG_TO']);
 
-                return $this->copy($rows, $from, $to);
+                return $this->copy($rows, $from, $to, $this->settings($file));
             }
             // An address in the wrong place may hold a password.
             throw new Problem((preg_match('/^[\w-]{1,30}$/D', $first) === 1 ? "I don't know \"$first\"." : "I don't know that command.").' See dbsnag --help.');
@@ -152,7 +154,7 @@ final readonly class Cli
         return 0;
     }
 
-    private function copy(int $rows, Address $from, Address $to): int
+    private function copy(int $rows, Address $from, Address $to, Settings $settings): int
     {
         $source = Database::source($from);
         $target = Database::target($to);
@@ -160,10 +162,14 @@ final readonly class Cli
         $schema = Schema::of($source);
 
         fwrite($this->out, "Looking for personal data in $from\n");
-        $scan = (new Finder($source, $rows))->scan($schema);
-        fwrite($this->out, Report::text($scan)."\nCopying to $to\n");
+        $scan = $settings->apply((new Finder($source, $rows))->scan($schema));
+        fwrite($this->out, Report::text($scan));
+        if ($scan->questions !== []) {
+            throw new Problem('Nothing was copied, because '.count($scan->questions).' of these places may hold personal data. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
+        }
+        $replacer = new Replacer($schema, $scan, new Fake(Key::random()), $settings);
+        fwrite($this->out, "\nCopying to $to\n");
 
-        $replacer = new Replacer($schema, $scan, new Fake(Key::random()));
         $replacer->learn($source);
         (new Copier($source, $target, $replacer->row(...)))->copy($schema, function (string $table, int $rows): void {
             fwrite($this->out, '  '.Report::clean($table).": $rows ".($rows === 1 ? 'row' : 'rows')."\n");
@@ -171,7 +177,7 @@ final readonly class Cli
         foreach ((new Extras($source, $target))->copy($schema) as $reason) {
             fwrite($this->out, 'Left out: '.Report::clean($reason)."\n");
         }
-        fwrite($this->out, "Done. Look at the copy before you pass it on: no search finds everything.\n");
+        fwrite($this->out, "Done. What you said to keep was copied as it is.\n");
 
         return 0;
     }

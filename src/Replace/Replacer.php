@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dbsnag\Replace;
 
+use Dbsnag\Answer;
 use Dbsnag\Column;
 use Dbsnag\Database;
 use Dbsnag\Find\Certainty;
@@ -11,7 +12,9 @@ use Dbsnag\Find\Kind;
 use Dbsnag\Find\Names;
 use Dbsnag\Find\Scan;
 use Dbsnag\Json;
+use Dbsnag\Problem;
 use Dbsnag\Schema;
+use Dbsnag\Settings;
 use Dbsnag\Table;
 
 /** Decides for every column what happens to its values, and does it row by row. */
@@ -31,9 +34,12 @@ final class Replacer
     /** @var array<string, true> tables of which only a part was looked at */
     private array $partly = [];
 
+    /** @var array<string, array<string, Answer>> what a person said to keep or to empty */
+    private array $said = [];
+
     private readonly Texts $texts;
 
-    public function __construct(private readonly Schema $schema, Scan $scan, private readonly Fake $fake)
+    public function __construct(private readonly Schema $schema, Scan $scan, private readonly Fake $fake, private readonly Settings $settings)
     {
         $this->texts = new Texts($fake);
         foreach ($scan->findings as $finding) {
@@ -63,9 +69,48 @@ final class Replacer
             }
             foreach ($table->columns as $column) {
                 $this->lengths[$table->name][$column->name] = $column->length;
+                $answer = $settings->answer($table->name, $column->name);
+                if ($answer instanceof Kind) {
+                    self::check($answer, $table, $column);
+                    $this->plan[$table->name][$column->name][''] = $answer;
+                } elseif ($answer === Answer::Keep || $answer === Answer::Empty) {
+                    unset($this->plan[$table->name][$column->name]['']);
+                    $this->said[$table->name][$column->name] = $answer;
+                } elseif ($answer === Answer::Text) {
+                    $before = $this->plan[$table->name][$column->name][''] ?? [];
+                    $this->plan[$table->name][$column->name][''] = is_array($before) ? $before : [];
+                }
+            }
+        }
+        foreach ($schema->tables as $table) {
+            foreach ($this->said[$table->name] ?? [] as $column => $answer) {
+                if ($answer === Answer::Empty) {
+                    $this->checkEmpty($table, $table->columns[$column]);
+                }
             }
         }
         $this->link();
+    }
+
+    /** A made-up town doesn't fit into a column for dates. */
+    private static function check(Kind $kind, Table $table, Column $column): void
+    {
+        $fits = match (true) {
+            in_array($column->type, ['date', 'datetime', 'timestamp', 'year'], true) => $kind === Kind::Birthday,
+            in_array($column->type, self::NUMBERS, true), $column->isText(), $column->type === 'json', str_ends_with($column->type, 'blob'), str_ends_with($column->type, 'binary') => true,
+            default => false,
+        };
+        if (! $fits) {
+            throw new Problem("The settings say \"$kind->value\" for $table->name.$column->name, but it holds values of the type $column->type.".($column->nullable ? ' It can be: keep, empty.' : ' It can be: keep.'));
+        }
+    }
+
+    private function checkEmpty(Table $table, Column $column): void
+    {
+        $isText = $column->isText() || str_ends_with($column->type, 'blob') || str_ends_with($column->type, 'binary');
+        if (! $column->nullable && (! $isText || isset($this->unique[$table->name][$column->name]))) {
+            throw new Problem("The settings say \"empty\" for $table->name.$column->name, but the column needs a value.");
+        }
     }
 
     /** What a foreign key connects has to get the same values, so both sides are treated alike. */
@@ -80,6 +125,9 @@ final class Replacer
                         $b = [$key->otherTable, $key->otherColumns[$i]];
                         foreach ([[$a, $b], [$b, $a]] as [[$fromTable, $from], [$toTable, $to]]) {
                             $kind = $this->plan[$fromTable][$from][''] ?? null;
+                            if ($kind instanceof Kind && ($this->said[$toTable][$to] ?? null) === Answer::Keep) {
+                                throw new Problem("The settings say to keep $toTable.$to, but $fromTable.$from, which is linked to it, gets replaced. Give both the same setting.");
+                            }
                             if ($kind instanceof Kind && ! ($this->plan[$toTable][$to][''] ?? null) instanceof Kind) {
                                 $this->plan[$toTable][$to][''] = $kind;
                             }
@@ -126,7 +174,10 @@ final class Replacer
     public function row(Table $table, array $row): array
     {
         foreach ($row as $name => $value) {
-            if ($value !== null && $value !== '') {
+            $said = $this->said[$table->name][$name] ?? null;
+            if ($said === Answer::Empty) {
+                $row[$name] = $value === null || $table->columns[$name]->nullable ? null : '';
+            } elseif ($said === null && $value !== null && $value !== '') {
                 $row[$name] = $this->value($table, $table->columns[$name], $value);
             }
         }
@@ -149,11 +200,16 @@ final class Replacer
             // Fields that no row had when the table was looked at, or too many to tell them apart
             $isNew = isset($this->partly[$table->name]) || array_key_exists(Json::ANY, $paths);
 
-            return Json::map($value, $column->name, function (string $path, string $name, string $of, string $text, bool $isNumber) use ($paths, $table, $isNew): ?string {
-                if (! array_key_exists($path, $paths) && ! $isNew) {
+            return Json::map($value, $column->name, function (string $path, string $name, string $of, string $text, bool $isNumber) use ($paths, $table, $column, $isNew): ?string {
+                $said = $this->settings->answer($table->name, $column->name, $path);
+                if ($said === Answer::Keep || ($said === null && ! array_key_exists($path, $paths) && ! $isNew)) {
                     return null;
                 }
-                $kind = array_key_exists($path, $paths) ? $paths[$path] : Names::kind(new Table($of === '' ? $table->name : $of, [], [], [], []), new Column($name, $isNumber ? 'bigint' : 'varchar', null, true, false, '')) ?? [];
+                if ($said === Answer::Empty) {
+                    return $isNumber ? '0' : '';
+                }
+                $kind = $said === Answer::Text ? (is_array($paths[$path] ?? null) ? $paths[$path] : []) : $said;
+                $kind ??= array_key_exists($path, $paths) ? $paths[$path] : Names::kind(new Table($of === '' ? $table->name : $of, [], [], [], []), new Column($name, $isNumber ? 'bigint' : 'varchar', null, true, false, '')) ?? [];
 
                 return match (true) {
                     $isNumber => $kind instanceof Kind ? $this->fake->number($kind, $text) : null,
