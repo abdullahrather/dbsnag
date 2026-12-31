@@ -18,7 +18,7 @@ final class Names
         Kind::Email->value => 'email mail emailaddress mailaddress emailadresse mailadresse adressemail courriel correo correoelectronico postaelettronica',
         Kind::Phone->value => 'phone phonenumber phoneno telephone telephonenumber tel telno telnr mobile mobilephone mobilenumber mobileno cellphone cellnumber fax faxnumber faxnr whatsapp
             telefon telefonnummer telefonnr handy handynummer handynr mobil mobilnummer mobiltelefon faxnummer rufnummer festnetz telefoon telefoonnummer telefono movil cellulare telefone celular komorka telemovel telefonemovel',
-        Kind::FirstName->value => 'firstname fname givenname forename middlename vorname rufname prenom primernombre voornaam imie primeironome',
+        Kind::FirstName->value => 'firstname fname givenname forename middlename mname vorname rufname prenom primernombre voornaam imie primeironome',
         Kind::LastName->value => 'lastname lname surname familyname maidenname nachname familienname zuname geburtsname nomfamille nomdefamille apellido apellidos cognome achternaam nazwisko sobrenome apelido',
         Kind::FullName->value => 'fullname realname displayname accountholder cardholder contactperson accountowner kontoinhaber karteninhaber ansprechpartner kontaktperson nomcomplet nombrecompleto nomecompleto volledigenaam',
         Kind::Username->value => 'username userlogin login loginname nickname nick screenname nicename usernicename benutzername anmeldename spitzname pseudo nomutilisateur nombreusuario nomeutente gebruikersnaam utilizador identifiant messengerid messenger skype skypeid skypename telegram twitter twitterhandle instagram',
@@ -26,13 +26,13 @@ final class Names
             datanascita datadinascita geboortedatum dataurodzenia datanascimento datadenascimento nascita naissance nacimiento nascimento geboren geb',
         Kind::Street->value => 'street streetaddress streetname address addressline addr postaladdress strasse str strassenname anschrift adresse hausnummer hausnr housenumber rue direccion calle indirizzo adres straat straatnaam huisnummer ulica
             endereco rua morada',
-        Kind::Postcode->value => 'zip zipcode postcode postalcode plz postleitzahl codepostal codigopostal codicepostale kodpocztowy cep cp',
-        Kind::City->value => 'city town cityname ort wohnort stadt ville ciudad citta stad woonplaats plaats miasto cidade localidade',
+        Kind::Postcode->value => 'zip zipcode postcode postalcode codpostal plz postleitzahl codepostal codigopostal codicepostale kodpocztowy cep cp',
+        Kind::City->value => 'city town cityname ort wohnort geburtsort stadt ville ciudad citta stad woonplaats plaats miasto cidade localidade',
         Kind::Iban->value => 'iban bankaccount bankaccountnumber accountnumber accountno kontonummer kontonr bankkonto bankverbindung numerocuenta numeroconto rekeningnummer numerkonta',
         Kind::Card->value => 'cardnumber cardno creditcard creditcardnumber ccnumber kreditkarte kreditkartennummer kartennummer cartebancaire numerotarjeta tarjetacredito cartacredito',
         Kind::IdNumber->value => 'ssn socialsecurity socialsecuritynumber nationalid nationalidnumber passport passportid identificationid identitynumber passportnumber passportno taxid taxnumber driverlicense driverslicense driverlicensenumber driverslicensenumber
             nationalinsurancenumber nino steuernummer steuernr steuerid steueridnr sozialversicherungsnummer svnummer svnr ausweisnummer ausweisnr personalausweis personalausweisnummer reisepass reisepassnummer krankenversicherungsnummer
-            numerosecuritesociale dni nie nif codicefiscale bsn pesel cpf curp codfisc codicefisc kvnummer kvnr krankenversichertennummer versichertennummer insurancenumber insuranceno healthinsurancenumber medicalrecordnumber',
+            numerosecuritesociale dni nie nif cifnif codicefiscale bsn pesel cpf curp codfisc codicefisc kvnummer kvnr krankenversichertennummer versichertennummer insurancenumber insuranceno healthinsurancenumber medicalrecordnumber',
         Kind::Ip->value => 'ip ipaddress ipaddr remoteaddr remoteip clientip userip ipadresse adresseip direccionip ipadres',
         Kind::Secret->value => 'password passwordhash passwd pwd userpass dbpass smtppass adminpass loginpass passphrase secret secretkey securekey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
             twofactorrecoverycodes passwort passworthash kennwort motdepasse mdp contrasena wachtwoord haslo senha userhash pwdhash',
@@ -76,6 +76,9 @@ final class Names
     /** These hold what a computer or a trader made, whatever it looks like. */
     private const array TECHNICAL = ['sku', 'ean', 'gtin', 'upc', 'isbn', 'issn', 'uuid', 'guid', 'currency', 'timezone', 'locale', 'mimetype', 'version', 'color', 'colour', 'farbe'];
 
+    /** Beside a word for birth they ask where and not when. */
+    private const array PLACES = ['place', 'city', 'town', 'ort', 'lieu', 'ville', 'lugar', 'ciudad', 'luogo', 'citta', 'plaats', 'miejsce', 'local', 'cidade'];
+
     /** @var array<string, Kind>|null */
     private static ?array $kinds = null;
 
@@ -109,6 +112,14 @@ final class Names
 
     /** @param list<string> $words */
     private static function named(array $words): ?Kind
+    {
+        $kind = self::byWords($words);
+
+        return $kind === Kind::Birthday && array_intersect($words, self::PLACES) !== [] ? Kind::City : $kind;
+    }
+
+    /** @param list<string> $words */
+    private static function byWords(array $words): ?Kind
     {
         // The last word says what a thing is: login_ip is an address. Of two that end there, the longer one knows more.
         for ($end = count($words); $end > 0; $end--) {

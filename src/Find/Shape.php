@@ -95,6 +95,10 @@ final class Shape
             return null;
         }
         if ($findings !== [] && $this->words <= 6 * $this->count) {
+            if (! $findings[0]->inside) {
+                return "may be {$findings[0]->kind->value}: {$findings[0]->reason}, such as $this->example";
+            }
+
             return "{$findings[0]->kind->value} in some of the values, the others are unclear, such as $this->example";
         }
         if (in_array($this->column->type, self::PLACES, true)) {

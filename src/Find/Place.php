@@ -28,6 +28,8 @@ final class Place
 
     private int $words = 0;
 
+    private int $numbers = 0;
+
     /** @param Kind|null $named what the name says */
     public function __construct(private readonly string $table, private readonly string $column, private readonly ?Kind $named, private readonly Shape $shape) {}
 
@@ -40,6 +42,7 @@ final class Place
         $this->count++;
         $this->shape->add($value);
         $this->words += 1 + substr_count($value, ' ');
+        $this->numbers += (int) (preg_match_all('/\d/', $value) >= 4);
         if (count($this->different) < 10) {
             $this->different[hash('xxh128', $value)] = true;
         }
@@ -162,6 +165,8 @@ final class Place
         return match (true) {
             // These have a form, so a column without a single one holds something else.
             in_array($kind, [Kind::Email, Kind::Ip], true) && $share === 0.0 && ! isset($this->inside[$kind->value]) => [Certainty::Possible, 'the name says so, but no value looks like it'],
+            // birth_place is no birthday.
+            in_array($kind, [Kind::Birthday, Kind::Phone, Kind::Iban, Kind::Card], true) && $this->numbers < 0.5 * $this->count => [Certainty::Possible, 'the name says so, but the values don\'t look like it'],
             $share >= 0.2 => [Certainty::Sure, 'the name says so, and '.$this->percent($share).' of the values look like it'],
             default => [Certainty::Likely, 'the name says so'],
         };

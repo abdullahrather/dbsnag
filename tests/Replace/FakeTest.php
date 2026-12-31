@@ -42,6 +42,7 @@ final class FakeTest extends TestCase
         yield 'American birthday' => [Kind::Birthday, '05/17/1980', '#^\d\d/\d\d/19(79|80)$#'];
         yield 'impossible birthday' => [Kind::Birthday, '1980-02-30', '/^\d{4}-\d\d-\d\d$/'];
         yield 'short first name in small letters' => [Kind::FirstName, 'tom', '/^\p{Ll}{4,}$/u'];
+        yield 'a town in a column for birthdays' => [Kind::Birthday, 'Qovstad', '/^(?!Qovstad)[A-Z][a-z]{6}$/'];
         yield 'year of birth' => [Kind::Birthday, '1980', '/^19(78|79|81|82)$/'];
         yield 'street' => [Kind::Street, 'Lindenweg 12', '/^\p{L}+weg \d+$/u'];
         yield 'street with the number in front' => [Kind::Street, '12 Mill Lane', '/^\d+ \p{L}+ Street$/u'];
@@ -134,6 +135,13 @@ final class FakeTest extends TestCase
         self::assertCount(29, array_unique($below));
         self::assertLessThanOrEqual('9223372036854775807', $fake->number(Kind::Phone, '9000000000000000000'));
         self::assertMatchesRegularExpression('/^-4\d{5}\.50$/', $fake->number(Kind::Phone, '-412345.50'));
+    }
+
+    public function test_no_postcode_stays_the_same_by_chance(): void
+    {
+        $fake = new Fake(new Key('test'));
+
+        self::assertSame([], array_filter(range(1000, 9999), static fn (int $code): bool => $fake->value(Kind::Postcode, (string) $code) === (string) $code));
     }
 
     public function test_nothing_stays_nothing(): void
