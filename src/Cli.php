@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Dbsnag\Choose\Chooser;
 use Dbsnag\Choose\Links;
 use Dbsnag\Find\Finder;
+use Dbsnag\Find\Finding;
 use Dbsnag\Find\Report;
 use Dbsnag\Find\Scan;
 use Dbsnag\Prove\Proof;
@@ -134,6 +135,7 @@ final readonly class Cli
         }
         $replacer = new Replacer($schema, $scan, new Fake(Key::random(), $witness = new Witness), $settings);
         $choice = (new Chooser($source, $schema))->choose($settings->rows);
+        $witness->expect(array_sum(array_map(static fn (Finding $finding): int => $choice->count($schema->tables[$finding->table]) ?? $scan->rows[$finding->table]['all'], $scan->findings)));
         fwrite($this->out, "\nCopying to $to\n");
 
         $replacer->learn($source);

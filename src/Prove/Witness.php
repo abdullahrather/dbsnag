@@ -12,10 +12,10 @@ final class Witness
     /** Values are compared as words in small letters, so "0151-234 56" and "0151 23456" stay different, but not "Anna Berg" and "anna  BERG". */
     private const int WORDS = 8;
 
-    private readonly Memory $values;
+    private Memory $values;
 
     /** The first words, so that most texts need only one look for each word */
-    private readonly Memory $starts;
+    private Memory $starts;
 
     /** @var array<int, true> how many words the values have */
     private array $lengths = [];
@@ -28,8 +28,14 @@ final class Witness
 
     public function __construct()
     {
-        $this->values = new Memory;
-        $this->starts = new Memory;
+        $this->expect(0);
+    }
+
+    /** Makes room for about so many values. Has to be said before the first one. */
+    public function expect(int $values): void
+    {
+        $this->values = new Memory($values);
+        $this->starts = new Memory($values);
     }
 
     /** @param bool $isGuess whether it was only found in the middle of a text, where two words can look like a name without being one */
