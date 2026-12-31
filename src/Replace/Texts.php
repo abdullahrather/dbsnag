@@ -77,6 +77,7 @@ final class Texts
      */
     private function loose(string $text, array $kinds): iterable
     {
+        $text = mb_check_encoding($text, 'UTF-8') ? Patterns::withoutIds($text) : '';
         $word = "\p{Lu}[\p{L}\p{M}'’.-]*[\p{L}\p{M}.]";
         foreach ($kinds as $kind) {
             $pattern = match ($kind) {
@@ -86,7 +87,7 @@ final class Texts
                 Kind::FullName => "$word(?: $word){1,2}",
                 default => null,
             };
-            if ($pattern === null || ! mb_check_encoding($text, 'UTF-8')) {
+            if ($pattern === null) {
                 continue;
             }
             preg_match_all('/(?<![\p{L}\p{N}@_.\/-])(?:'.$pattern.')(?![\p{L}\p{N}@_])/u', $text, $matches, PREG_OFFSET_CAPTURE);

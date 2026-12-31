@@ -34,4 +34,11 @@ final class TextsTest extends TestCase
         self::assertStringNotContainsString('Rohleder', $texts->replace('Frau Rohleder rang'));
         self::assertSame('Al rang', $texts->replace('Al rang'));
     }
+
+    public function test_an_id_made_by_a_computer_stays_as_it_is(): void
+    {
+        $text = 'ticket 00684512-7563-b4ef-a826-0bda018fb8df is done';
+
+        self::assertSame($text, (new Texts(new Fake(new Key('test'))))->replace($text, [Kind::Phone, Kind::Street, Kind::FullName]));
+    }
 }

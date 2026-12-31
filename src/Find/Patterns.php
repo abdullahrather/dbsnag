@@ -36,7 +36,7 @@ final class Patterns
             return [];
         }
         $hits = [];
-        foreach (self::candidates($text) as $hit) {
+        foreach (self::candidates(self::withoutIds($text)) as $hit) {
             foreach ($hits as $other) {
                 if ($hit->offset < $other->offset + strlen($other->text) && $other->offset < $hit->offset + strlen($hit->text)) {
                     continue 2;
@@ -47,6 +47,15 @@ final class Patterns
         usort($hits, static fn (Hit $a, Hit $b): int => $a->offset <=> $b->offset);
 
         return $hits;
+    }
+
+    /**
+     * IDs made by a computer, such as 00684512-7563-b4ef-a826-0bda018fb8df, are random, and one in several thousand
+     * looks like a phone number or a bank account. Letters take their place, so everything else stays where it is.
+     */
+    public static function withoutIds(string $text): string
+    {
+        return (string) preg_replace('/(?<![\p{L}\p{N}])[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?![\p{L}\p{N}]|[\w.+-]*@)/ui', str_repeat('x', 36), $text);
     }
 
     /** @return iterable<Hit> the most certain kinds first, because the first one wins where two overlap */
