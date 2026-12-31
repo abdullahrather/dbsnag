@@ -95,6 +95,12 @@ final readonly class Database
         }
     }
 
+    /** A value as it is written in SQL. */
+    public function quote(string $value): string
+    {
+        return (string) $this->pdo->quote($value);
+    }
+
     public static function name(string $name): string
     {
         return '`'.str_replace('`', '``', $name).'`';
