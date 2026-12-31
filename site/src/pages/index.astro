@@ -1,0 +1,111 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { Image } from "astro:assets";
+import { table } from "../pages";
+import web from "../../../assets/web.png";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const [recognised, , , left] = table("docs/accuracy.md", "| Set | Personal columns recognised | False alarms | Neither recognised nor asked about | Values left in columns nobody was asked about |").at(-1)!.slice(1);
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Test copies of databases without real people",
+    description: "dbsnag makes a test copy of a MySQL, MariaDB or PostgreSQL database: it finds the personal data, asks about the rest, replaces it, and searches the copy for real values.",
+    template: "splash",
+    hero: {},
+    editUrl: false,
+  }}
+>
+  <h2 id="asks">What it can't judge, it asks</h2>
+  <p>No search knows every name a column can have. So dbsnag doesn't start while a question is open. You answer once, in a file that holds no values, and later only for new columns.</p>
+  <div class="pair not-content">
+    <figure>
+      <figcaption>dbsnag scan</figcaption>
+      <pre tabindex="0">Only you can say whether these
+hold personal data:
+  customers.poblacion:
+    nothing recognised,
+    such as <mark>"Xxxxxxxxxxx"</mark>
+  customers.tier:
+    nothing recognised,
+    such as <mark>"xxxx"</mark></pre>
+    </figure>
+    <figure>
+      <figcaption>dbsnag.json</figcaption>
+      <pre tabindex="0">{`{
+  "tables": {
+    "customers": {
+      "poblacion": "city",
+      "tier": "keep"
+    }
+  }
+}`}</pre>
+    </figure>
+  </div>
+
+  <h2 id="browser">Or in the browser</h2>
+  <p>The web interface does the same on your own computer or server: look, answer, copy, and see what was found. <a href={`${base}/web/`}>Start it with Docker</a></p>
+  <Image src={web} alt="The web interface shows what was found in a made-up web shop, with a choice for each column" class="shot" widths={[480, 960, 1440]} sizes="(max-width: 70rem) 100vw, 68rem" />
+
+  <h2 id="measured">How much it finds</h2>
+  <p>Tried on tables of 19 real applications, filled with made-up people. In the last test, which it had never seen before:</p>
+  <ul>
+    <li>It recognised {recognised} personal columns by itself, and asked about all the others.</li>
+    <li>In columns nobody was asked about, {left} real values were left in the copy.</li>
+    <li>It also asks about roughly half of the harmless columns. That is the price.</li>
+  </ul>
+  <p>If you answer wrongly, real people stay in the copy. And whether a copy is anonymous in the sense of the GDPR also depends on the rest of your data. <a href={`${base}/accuracy/`}>How this was measured, and what it doesn't show</a></p>
+</StarlightPage>
+
+<style>
+  h2 {
+    margin-top: 4.5rem;
+  }
+  p {
+    max-width: 44rem;
+    text-wrap: pretty;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 1rem;
+    margin-top: 1.75rem;
+  }
+  figure {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--card);
+    overflow: hidden;
+  }
+  figcaption {
+    padding: 0.7rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+    font: 500 0.875rem var(--sl-font-mono), monospace;
+    color: var(--sl-color-gray-3);
+  }
+  pre {
+    flex: 1;
+    margin: 0;
+    padding: 1.1rem;
+    overflow-x: auto;
+    font: 0.875rem/1.65 var(--sl-font-mono), monospace;
+    color: var(--sl-color-gray-1);
+  }
+  pre:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
+  }
+  mark {
+    background: none;
+    color: var(--ask);
+  }
+  .shot {
+    margin-top: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+  }
+</style>
