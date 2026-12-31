@@ -81,12 +81,23 @@ final class People
         if (! mb_check_encoding($text, 'UTF-8')) {
             return [];
         }
-        preg_match_all('/(?<![\p{L}\p{N}@.\/_-])('.self::WORD.')(?: \p{Lu}\.)? (?:'.self::LINK.' ){0,2}('.self::WORD.')(?![\p{L}\p{N}@_])/u', $text, $matches, PREG_OFFSET_CAPTURE);
+        $end = '(?![\p{L}\p{N}@_])';
+        $last = '(?: \p{Lu}\.)? (?:'.self::LINK.' ){0,2}('.self::WORD.')'.$end;
+        // Only looks ahead at the last name, so that after "Call Anna" the search goes on with Anna and not behind it.
+        preg_match_all('/(?<![\p{L}\p{N}@.\/_-])('.self::WORD.')(?='.$last.')/u', $text, $matches, PREG_OFFSET_CAPTURE);
         $hits = [];
-        foreach ($matches[0] as $i => [$found, $offset]) {
-            if (self::isFirst($matches[1][$i][0])) {
-                $hits[] = new Hit(Kind::FullName, $offset, $found);
+        $done = 0;
+        foreach ($matches[1] as $i => [$first, $offset]) {
+            if ($offset < $done || ! self::isFirst($first)) {
+                continue;
             }
+            [$second, $at] = $matches[2][$i];
+            $done = $at + strlen($second);
+            // Anna Lena Berg
+            if (self::isFirst($second) && preg_match('/\G'.$last.'/u', $text, $third, 0, $done) === 1) {
+                $done += strlen($third[0]);
+            }
+            $hits[] = new Hit(Kind::FullName, $offset, substr($text, $offset, $done - $offset));
         }
 
         return $hits;

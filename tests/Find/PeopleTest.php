@@ -64,6 +64,15 @@ final class PeopleTest extends TestCase
         self::assertEquals([['Marlene Falkenrath', 13], ['Tobias van der Achterberg', 40]], array_map(static fn (Hit $hit): array => [$hit->text, $hit->offset], People::in($text)));
     }
 
+    #[TestWith(['Call Anna Berg tomorrow', 'Anna Berg'])]
+    #[TestWith(['Dear Marlene Falkenrath, thanks', 'Marlene Falkenrath'])]
+    #[TestWith(['ask Anna Lena Falkenrath', 'Anna Lena Falkenrath'])]
+    #[TestWith(['ask Anna M. Falkenrath', 'Anna M. Falkenrath'])]
+    public function test_the_words_around_a_name_do_not_matter(string $text, string $name): void
+    {
+        self::assertSame([$name], array_map(static fn (Hit $hit): string => $hit->text, People::in($text)));
+    }
+
     public function test_an_address_is_no_name(): void
     {
         self::assertSame([], People::in('see https://example.org/Anna Berg_1 or Anna.Berg@example.org'));
