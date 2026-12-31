@@ -20,7 +20,7 @@ abstract class TestCase extends Base
 
     protected function signIn(): User
     {
-        $user = User::query()->forceCreate(['id' => 1, 'name' => 'mara', 'password' => 'correct horse battery']);
+        $user = User::query()->forceCreate(['id' => 1, 'name' => 'mara', 'password' => 'correct horse battery'])->refresh();
         $this->actingAs($user);
 
         return $user;
