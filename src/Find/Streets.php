@@ -17,6 +17,9 @@ final class Streets
 
     private const string ENGLISH = '(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Drive|Dr|Way|Court|Ct|Boulevard|Blvd|Close|Place|Pl|Square|Sq|Terrace|Crescent|Gardens|Grove|Hill|Row)';
 
+    /** The ones that mean nothing else. "Python Drive 3" and "Chapter Court 2" are no streets. */
+    private const string ENGLISH_ONLY = '(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Boulevard|Blvd|Terrace|Crescent)';
+
     /** Is the whole value one? A town behind it, as in "Mill Lane 4, Bristol", still counts. */
     public static function is(string $value): bool
     {
@@ -38,13 +41,14 @@ final class Streets
         $word = self::WORD;
         $link = self::LINK;
         $english = self::ENGLISH;
+        $only = self::ENGLISH_ONLY;
         $patterns = [
             // Lindenweg 12, Lange Str. 5a, Keizersgracht 100, Storgatan 3
             "(?:$word )?\p{Lu}[\p{L}.-]*(?:straße|strasse|str\.|weg|platz|allee|gasse|ring|damm|ufer|stieg|chaussee|straat|laan|plein|gracht|kade|singel|dijk|gatan|gata|vägen|gade|vej|veien) $number",
-            "(?:{$word}[ -]){1,3}(?:Straße|Strasse|Str\.|Weg|Platz|Allee|Gasse|Ring|Damm|Ufer) $number",
+            "(?:{$word}[ -]){1,3}(?:Straße|Strasse|Str\.|Weg|Platz|Allee|Gasse|(?<=-)Ring|Damm|Ufer) $number",
             // 12 Mill Lane, 4b St. Mary's Road; and Mill Lane 12
             "\d{1,5}[a-zA-Z]?,? (?:$word ){1,3}$english(?![\p{L}\p{N}])\.?",
-            "(?:$word ){1,3}$english $number",
+            "(?:$word ){1,3}$only $number",
             // Via Garibaldi 7, Calle de Alcalá, 20, ul. Długa 5
             "(?:Rue|Avenue|Boulevard|Chemin|Quai|Via|Viale|Piazza|Corso|Calle|Avenida|Plaza|Paseo|Rua|Praça|Travessa|[Uu]l\.|Ulica|[Aa]l\.) (?:$link ?){0,2}$word(?: (?:$link ){0,2}$word){0,3},? $number",
             // 12 bis, rue de la Paix

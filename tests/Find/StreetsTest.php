@@ -18,6 +18,8 @@ final class StreetsTest extends TestCase
     #[TestWith(['Mill Lane 44'])]
     #[TestWith(["12 St. Mary's Road"])]
     #[TestWith(['1200 Old Oak Blvd.'])]
+    #[TestWith(['3 Orchard Drive'])]
+    #[TestWith(['Theodor-Heuss-Ring 5'])]
     #[TestWith(['Via Garibaldi 7'])]
     #[TestWith(['Calle de Alcalá, 20'])]
     #[TestWith(['12 bis, rue de la Paix'])]
@@ -36,6 +38,9 @@ final class StreetsTest extends TestCase
     #[TestWith(['sent via order 5'])]
     #[TestWith(['Order 12 is on its way'])]
     #[TestWith(['Boxring'])]
+    #[TestWith(['Python Drive 3'])]
+    #[TestWith(['Chapter Court 2'])]
+    #[TestWith(['Gold Ring 12'])]
     #[TestWith(["\xff Lindenweg 12"])]
     public function test_other_values(string $value): void
     {
