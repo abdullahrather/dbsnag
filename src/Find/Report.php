@@ -54,6 +54,17 @@ final readonly class Report
         return $text;
     }
 
+    /** @param array<string, string> $links */
+    public static function links(array $links): string
+    {
+        $text = $links === [] ? '' : "\nThese look like links to another table. In the settings, take away the ? where that is right, or write \"no\":\n";
+        foreach ($links as $from => $to) {
+            $text .= '  '.self::clean("$from -> $to")."\n";
+        }
+
+        return $text;
+    }
+
     private static function number(int $number, string $what): string
     {
         return "$number $what".($number === 1 ? '' : 's');

@@ -6,6 +6,7 @@ namespace Dbsnag;
 
 use Composer\InstalledVersions;
 use Dbsnag\Choose\Chooser;
+use Dbsnag\Choose\Links;
 use Dbsnag\Find\Finder;
 use Dbsnag\Find\Report;
 use Dbsnag\Replace\Fake;
@@ -143,11 +144,13 @@ final readonly class Cli
     {
         $settings = $this->settings($file);
         $database = Database::source($from);
-        $scan = (new Finder($database, $rows))->scan(Schema::of($database));
+        $schema = Schema::of($database);
+        $links = $this->links($settings, $database, $schema);
+        $scan = (new Finder($database, $rows))->scan($settings->link($schema));
         $open = $settings->apply($scan);
-        fwrite($this->out, Report::text($open));
-        if ($isSaved && $open->questions !== []) {
-            if (@file_put_contents($file, $settings->with($scan)) === false) {
+        fwrite($this->out, Report::text($open).Report::links($links));
+        if ($isSaved && ($open->questions !== [] || $links !== [])) {
+            if (@file_put_contents($file, $settings->with($scan, $links)) === false) {
                 throw new Problem("I can't write the file $file.");
             }
             fwrite($this->out, "\nThe questions are in $file. Write one of these words in place of each text with a ?:\n  ".wordwrap(implode(', ', Settings::allowed()), 100, "\n  ")."\n");
@@ -162,10 +165,15 @@ final readonly class Cli
         $target = Database::target($to);
         $target->mustBeEmpty();
         $schema = Schema::of($source);
+        $links = $this->links($settings, $source, $schema);
+        $schema = $settings->link($schema);
 
         fwrite($this->out, "Looking for personal data in $from\n");
         $scan = $settings->apply((new Finder($source, $rows))->scan($schema));
-        fwrite($this->out, Report::text($scan));
+        fwrite($this->out, Report::text($scan).Report::links($links));
+        if ($links !== []) {
+            throw new Problem('Nothing was copied, because a smaller copy only fits together when it is known which tables belong together. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
+        }
         if ($scan->questions !== []) {
             throw new Problem('Nothing was copied, because '.count($scan->questions).' of these places may hold personal data. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
         }
@@ -184,6 +192,16 @@ final readonly class Cli
         fwrite($this->out, "Done. What you said to keep was copied as it is.\n");
 
         return 0;
+    }
+
+    /**
+     * Only a smaller copy needs to know them.
+     *
+     * @return array<string, string> links that nobody has confirmed yet
+     */
+    private function links(Settings $settings, Database $database, Schema $schema): array
+    {
+        return $settings->rows === [] ? [] : $settings->openLinks((new Links($database))->guess($schema));
     }
 
     private static function version(): string

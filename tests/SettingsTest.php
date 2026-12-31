@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Dbsnag\Tests;
 
 use Dbsnag\Answer;
+use Dbsnag\Column;
 use Dbsnag\Find\Certainty;
 use Dbsnag\Find\Finding;
 use Dbsnag\Find\Kind;
 use Dbsnag\Find\Question;
 use Dbsnag\Find\Scan;
+use Dbsnag\ForeignKey;
 use Dbsnag\Problem;
+use Dbsnag\Schema;
 use Dbsnag\Settings;
+use Dbsnag\Table;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -77,6 +81,20 @@ final class SettingsTest extends TestCase
         self::assertSame(['rows' => ['members' => 100, 'shops' => 'id < 9'], 'tables' => []], json_decode($settings->with(new Scan([], [])), true));
     }
 
+    public function test_links_a_person_named(): void
+    {
+        $column = static fn (string $name): Column => new Column($name, 'int', null, true, false, '');
+        $schema = new Schema(['a' => new Table('a', ['id' => $column('id')], ['id'], [], []), 'b' => new Table('b', ['a' => $column('a'), 'x' => $column('x'), 'y' => $column('y')], [], [], [])], []);
+        $settings = Settings::parse('{"links": {"b.a": "a.id", "b.x": "no", "b.y": "? a.id"}}');
+
+        self::assertEquals([new ForeignKey('', ['a'], 'a', ['id'], false)], $settings->link($schema)->tables['b']->foreignKeys);
+        self::assertSame(['b.y' => 'a.id', 'b.z' => 'a.id'], $settings->openLinks(['b.a' => 'a.id', 'b.x' => 'a.id', 'b.y' => 'a.id', 'b.z' => 'a.id']));
+        self::assertSame(['b.a' => 'a.id', 'b.x' => 'no', 'b.y' => '? a.id', 'b.z' => '? a.id'], ((array) json_decode($settings->with(new Scan([], []), ['b.y' => 'a.id', 'b.z' => 'a.id']), true))['links']);
+
+        $this->expectExceptionMessage('The settings name the link b.a to c.id, but there is no c.id.');
+        Settings::parse('{"links": {"b.a": "c.id"}}')->link($schema);
+    }
+
     #[DataProvider('mistakes')]
     public function test_mistakes_are_explained(string $json, string $message): void
     {
@@ -90,6 +108,7 @@ final class SettingsTest extends TestCase
     {
         yield 'no JSON' => ['{', 'no valid JSON'];
         yield 'something else' => ['{"table": {}}', 'have to look like'];
+        yield 'a link to nowhere' => ['{"links": {"orders.customer_id": "customers"}}', 'The link of orders.customer_id has to name a table and its column'];
         yield 'too few rows' => ['{"rows": {"members": -1}}', 'The rows of members to start with have to be a number'];
         yield 'rows without a condition' => ['{"rows": {"members": " "}}', 'The rows of members to start with have to be a number'];
         yield 'no columns' => ['{"tables": {"members": "keep"}}', 'have to name its columns'];

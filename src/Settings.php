@@ -18,15 +18,20 @@ use JsonException;
  *
  * The table * stands for all tables. A question not answered yet stands there with a ? in front.
  *
- * For a smaller copy, "rows" says where to start: {"customers": 100} or {"customers": "country = 'DE'"}.
+ * For a smaller copy, "rows" says where to start: {"customers": 100} or {"customers": "country = 'DE'"}. And
+ * "links" names what points to another table without a foreign key: {"orders.customer_id": "customers.id"}, or "no".
  */
 final readonly class Settings
 {
+    /** The answer to a link that is none */
+    private const string NO = 'no';
+
     /**
      * @param  array<string, array<string, string|array<string, string>>>  $tables
      * @param  array<string, int|string>  $rows  how many rows of a table to start with, or a condition in SQL
+     * @param  array<string, string>  $links
      */
-    private function __construct(private array $tables, public array $rows = []) {}
+    private function __construct(private array $tables, public array $rows = [], private array $links = []) {}
 
     public static function none(): self
     {
@@ -40,8 +45,8 @@ final readonly class Settings
         } catch (JsonException $e) {
             throw new Problem('The settings are no valid JSON: '.$e->getMessage().'.');
         }
-        $read = is_array($read) ? $read + ['tables' => [], 'rows' => []] : [];
-        if (! is_array($read['tables'] ?? null) || ! is_array($read['rows']) || count($read) !== 2) {
+        $read = is_array($read) ? $read + ['tables' => [], 'rows' => [], 'links' => []] : [];
+        if (! is_array($read['tables'] ?? null) || ! is_array($read['rows']) || ! is_array($read['links']) || count($read) !== 3) {
             throw new Problem('The settings have to look like {"tables": {"members": {"town": "city"}}}.');
         }
         $tables = [];
@@ -69,7 +74,50 @@ final readonly class Settings
             $rows[(string) $table] = $which;
         }
 
-        return new self($tables, $rows);
+        $links = [];
+        foreach ($read['links'] as $from => $to) {
+            if (! is_string($to) || (! self::isOpen($to) && $to !== self::NO && ! str_contains($to, '.'))) {
+                throw new Problem("The link of $from has to name a table and its column, such as \"customers.id\", or be \"no\".");
+            }
+            $links[(string) $from] = $to;
+        }
+
+        return new self($tables, $rows, $links);
+    }
+
+    /** The structure with the links a person named. */
+    public function link(Schema $schema): Schema
+    {
+        $places = [];
+        foreach ($schema->tables as $table) {
+            foreach ($table->columns as $column) {
+                $places["$table->name.$column->name"] = [$table, $column];
+            }
+        }
+        $tables = $schema->tables;
+        foreach ($this->links as $from => $to) {
+            if ($to === self::NO || self::isOpen($to)) {
+                continue;
+            }
+            foreach ([$from, $to] as $name) {
+                if (! isset($places[$name])) {
+                    throw new Problem("The settings name the link $from to $to, but there is no $name.");
+                }
+            }
+            $table = $tables[$places[$from][0]->name];
+            $tables[$table->name] = new Table($table->name, $table->columns, $table->primaryKey, $table->uniqueKeys, [...$table->foreignKeys, new ForeignKey('', [$places[$from][1]->name], $places[$to][0]->name, [$places[$to][1]->name], false)]);
+        }
+
+        return new Schema($tables, $schema->views);
+    }
+
+    /**
+     * @param  array<string, string>  $guesses
+     * @return array<string, string> those a person said nothing about
+     */
+    public function openLinks(array $guesses): array
+    {
+        return array_filter($guesses, fn (string $from): bool => self::isOpen($this->links[$from] ?? '?'), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<string> */
@@ -120,9 +168,14 @@ final readonly class Settings
         return new Scan($findings, $scan->rows, array_values(array_filter($scan->questions, $isOpen)));
     }
 
-    /** Writes the open questions beside the answers there already are. */
-    public function with(Scan $scan): string
+    /**
+     * Writes the open questions beside the answers there already are.
+     *
+     * @param  array<string, string>  $guesses  links that a person has to confirm
+     */
+    public function with(Scan $scan, array $guesses = []): string
     {
+        $links = [...$this->links, ...array_map(static fn (string $to): string => "? $to", $this->openLinks($guesses))];
         $tables = $this->tables;
         foreach ($this->apply($scan)->questions as $question) {
             $said = $tables[$question->table][$question->column] ?? [];
@@ -136,7 +189,7 @@ final readonly class Settings
             }
         }
 
-        return json_encode([...$this->rows === [] ? [] : ['rows' => (object) $this->rows], 'tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
+        return json_encode([...$this->rows === [] ? [] : ['rows' => (object) $this->rows], ...$links === [] ? [] : ['links' => (object) $links], 'tables' => (object) $tables], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n";
     }
 
     private static function meaning(string $said): Kind|Answer|null
