@@ -43,6 +43,11 @@ final class FinderTest extends DatabaseTestCase
         ));
     }
 
+    public function test_everyday_words_are_no_last_names(): void
+    {
+        self::assertSame([], $this->find("CREATE TABLE t (color VARCHAR(20), season VARCHAR(20)); INSERT INTO t VALUES ('Black', 'Winter'), ('White', 'Summer'), ('Green', 'Herbst'), ('Red', 'Spring'), ('Blue', 'Winter')"));
+    }
+
     public function test_rare_data_inside_texts(): void
     {
         $scan = $this->scan("CREATE TABLE t (note TEXT); INSERT INTO t VALUES ('nothing'), ('write to a@example.org or call +49 151 23456789'), ('Marlene Falkenrath rang'), ('for Tobias Okonjo'), ('b@example.org')");
