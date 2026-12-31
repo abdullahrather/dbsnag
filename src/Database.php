@@ -14,6 +14,9 @@ final readonly class Database
     /** Errors whose quoted parts are names of accounts, databases, tables, columns or settings */
     private const array NAMES_ONLY = [1044, 1045, 1049, 1050, 1051, 1054, 1142, 1143, 1146, 1227, 1290, 1305, 1356, 1792, 1836, 2002, 2005, 2006];
 
+    /** Without this, dates such as 0000-00-00 can't be copied, and a row with the number 0 would get a new one. */
+    public const string SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+
     private function __construct(private PDO $pdo, public Address $address) {}
 
     /** The database to copy: the server itself refuses every write, and all reads show the same moment. */
@@ -46,8 +49,8 @@ final readonly class Database
             throw new Problem("I can't connect to $address: ".self::reason($e));
         }
         $database = new self($pdo, $address);
-        // Without this, dates such as 0000-00-00 can't be copied and times would move with the time zone.
-        $database->run("SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO', SESSION time_zone = '+00:00'");
+        // The same time zone on both sides, or times would move.
+        $database->run("SET SESSION sql_mode = '".self::SQL_MODE."', SESSION time_zone = '+00:00'");
 
         return $database;
     }
@@ -93,6 +96,12 @@ final readonly class Database
         } finally {
             $statement->closeCursor();
         }
+    }
+
+    /** A value as it is written in SQL. */
+    public function quote(string $value): string
+    {
+        return (string) $this->pdo->quote($value);
     }
 
     public static function name(string $name): string
