@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "923821f56bf8dc6484a3ac92302fdc26",
+    "content-hash": "3f7d55976239d266397977db0efc920a",
     "packages": [
         {
             "name": "abdullahrather/dbsnag",
@@ -8449,7 +8449,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3"
+        "php": "^8.4"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
