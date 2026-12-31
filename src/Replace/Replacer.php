@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace Dbsnag\Replace;
 
+use Closure;
 use Dbsnag\Answer;
 use Dbsnag\Column;
 use Dbsnag\Database;
 use Dbsnag\Find\Certainty;
 use Dbsnag\Find\Kind;
 use Dbsnag\Find\Names;
+use Dbsnag\Find\Patterns;
 use Dbsnag\Find\Scan;
 use Dbsnag\ForeignKey;
 use Dbsnag\Json;
 use Dbsnag\Problem;
 use Dbsnag\Schema;
+use Dbsnag\Serialized;
 use Dbsnag\Settings;
 use Dbsnag\Table;
 
@@ -200,7 +203,7 @@ final class Replacer
             if ($said === Answer::Empty) {
                 $row[$name] = $value === null || $table->columns[$name]->nullable ? null : '';
             } elseif ($said === Answer::Filler && $value !== null && ! Json::is($value)) {
-                $row[$name] = $this->fake->filler($value, $table->columns[$name]->length);
+                $row[$name] = $this->serialized($table, $name, $value, $this->fake->filler(...)) ?? $this->fake->filler($value, $table->columns[$name]->length);
             } elseif ($said !== Answer::Keep && $value !== null && $value !== '') {
                 $row[$name] = $this->value($table, $table->columns[$name], $value);
                 if (isset($this->texted["$table->name.$name"]) && $row[$name] !== $value) {
@@ -254,10 +257,33 @@ final class Replacer
                 };
             });
         }
+        $new = ! $isText ? null : $this->serialized($table, $column->name, $value, fn (string $text): string => is_array($kind) ? $this->texts->replace($text, $kind) : $this->fake->value($kind, $text), is_array($kind));
+        if ($new !== null) {
+            return $new;
+        }
         if (is_array($kind)) {
             return $isText ? $this->texts->replace($value, $kind) : $value;
         }
 
         return $this->fake->value($kind, $value, $column->isText() || str_ends_with($column->type, 'binary') ? $this->lengths[$table->name][$column->name] ?? null : null, isset($this->unique[$table->name][$column->name]));
+    }
+
+    /**
+     * Such values aren't asked about field by field: a single table of WordPress would raise hundreds of questions.
+     *
+     * @param  Closure(string): string  $change
+     * @param  bool  $isNamed  whether the name of a field counts, as with "billing_first_name"
+     * @return string|null null when it isn't what PHP's serialize() writes
+     */
+    private function serialized(Table $table, string $column, string $value, Closure $change, bool $isNamed = false): ?string
+    {
+        return Serialized::map($value, $column, function (string $name, string $of, string $text) use ($table, $column, $change, $isNamed): string {
+            if ($name === '') {
+                return Patterns::in($text) === [] ? $text : $this->texts->replace($text);
+            }
+            $kind = $isNamed && $name !== $column && $text !== '' ? Names::kind(new Table($of === $column ? $table->name : $of, [], [], [], []), new Column($name, 'varchar', null, true, false, '')) : null;
+
+            return $kind === null ? $change($text) : $this->fake->value($kind, $text);
+        });
     }
 }

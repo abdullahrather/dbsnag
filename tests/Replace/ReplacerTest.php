@@ -84,6 +84,29 @@ final class ReplacerTest extends DatabaseTestCase
         self::assertSame(['Qov 7', '', 5], [$data['code'], $data['photo'], $data['size']]);
     }
 
+    public function test_serialised_values_can_still_be_read(): void
+    {
+        $value = ['theme' => 'dark', 'billing_email' => 'z@firma.de', 'billing_first_name' => 'Zoltana', 'contacts' => ['call z@firma.de'], 'size' => 5];
+        $written = str_replace("'", "''", serialize($value));
+        $copy = $this->copy("CREATE TABLE options (id INT PRIMARY KEY, option_value LONGTEXT, spare LONGTEXT); INSERT INTO options VALUES (1, '$written', '$written'), (2, 'write to z@firma.de', NULL)", settings: '{"tables": {"options": {"option_value": "text", "spare": "filler"}}}');
+        [$one, $two] = $copy->rows('SELECT option_value, spare FROM options ORDER BY id');
+
+        $new = unserialize((string) $one['option_value']);
+        self::assertIsArray($new);
+        self::assertSame(array_keys($value), array_keys($new));
+        self::assertSame(['dark', 5], [$new['theme'], $new['size']]);
+        self::assertNotSame('Zoltana', $new['billing_first_name']);
+        $email = $new['billing_email'];
+        self::assertIsString($email);
+        self::assertSame("write to $email", $two['option_value']);
+        self::assertSame(["call $email"], $new['contacts']);
+        $spare = unserialize((string) $one['spare']);
+        self::assertIsArray($spare);
+        self::assertSame([array_keys($value), 5], [array_keys($spare), $spare['size']]);
+        self::assertStringNotContainsString('firma', (string) $one['spare']);
+        self::assertStringNotContainsString('dark', (string) $one['spare']);
+    }
+
     public function test_filler_leaves_nothing_of_a_text(): void
     {
         $copy = $this->copy("CREATE TABLE t (id INT PRIMARY KEY, note TEXT); INSERT INTO t VALUES (1, 'Qov lives at 71/512, Ghosh Chowk'), (2, '{\"a\": \"Ghosh Chowk\", \"b\": 7712345678}'), (3, NULL)", settings: '{"tables": {"t": {"note": "filler"}}}')->rows('SELECT note FROM t ORDER BY id');
