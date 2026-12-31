@@ -9,8 +9,9 @@
 ![PHP 8.3+](https://img.shields.io/badge/PHP-8.3+-777BB4?logo=php&logoColor=white)
 ![MySQL 8+](https://img.shields.io/badge/MySQL-8+-4479A1?logo=mysql&logoColor=white)
 ![MariaDB 10.11+](https://img.shields.io/badge/MariaDB-10.11+-003545?logo=mariadb&logoColor=white)
+![PostgreSQL 13+](https://img.shields.io/badge/PostgreSQL-13+-4169E1?logo=postgresql&logoColor=white)
 
-Makes a test copy of a MySQL or MariaDB database without the real people in it. It finds the personal data, asks about what it can't judge, replaces it, and then looks for real values in the finished copy.
+Makes a test copy of a MySQL, MariaDB or PostgreSQL database without the real people in it. It finds the personal data, asks about what it can't judge, replaces it, and then looks for real values in the finished copy.
 
 A row before and after:
 
@@ -34,6 +35,8 @@ export DBSNAG_TO='mysql://root:password@localhost/shop_test'
 php dbsnag.phar scan --save   # what is personal? writes its questions into dbsnag.json
 php dbsnag.phar copy          # once the questions are answered
 ```
+
+For PostgreSQL, the addresses start with `postgres://`.
 
 Or with Composer: `composer global require abdullahrather/dbsnag`. Or with Docker, which is also the fastest:
 

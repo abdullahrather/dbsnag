@@ -9,6 +9,7 @@ use Dbsnag\Column;
 use Dbsnag\Database;
 use Dbsnag\ForeignKey;
 use Dbsnag\Mark;
+use Dbsnag\Problem;
 use Dbsnag\Schema;
 use Dbsnag\Table;
 use Generator;
@@ -32,6 +33,9 @@ final readonly class MySql implements Engine
 
     public function connect(Address $address): PDO
     {
+        if (! extension_loaded('pdo_mysql')) {
+            throw new Problem('For MySQL and MariaDB, PHP needs the extension pdo_mysql.');
+        }
         $pdo = new PDO(
             sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $address->host, $address->port, $address->database),
             $address->user,

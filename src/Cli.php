@@ -21,7 +21,7 @@ use Dbsnag\Replace\Replacer;
 final readonly class Cli
 {
     private const string HELP = <<<'TEXT'
-        Makes a safe test copy of a MySQL or MariaDB database.
+        Makes a safe test copy of a MySQL, MariaDB or PostgreSQL database.
 
         Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--report=F] [--save] [address]
                dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [--replace] [address] [address of the copy]
@@ -31,7 +31,7 @@ final readonly class Cli
         starts once every question about it is answered: scan --save writes them down. Then it looks for
         the real values in the copy, and ends with 1 if it finds one.
 
-          address        such as mysql://user@localhost:3306/shop
+          address        such as mysql://user@localhost:3306/shop or postgres://user@localhost:5432/shop
                          Better in the variables DBSNAG_FROM and DBSNAG_TO when it holds a password:
                          other programs on this computer can see what stands here.
           --rows=N       about how many rows of each table to look at, 0 for all
