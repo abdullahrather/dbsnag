@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Dbsnag\Tests;
+namespace Dbsnag\Tests\Engine;
 
 use Dbsnag\Address;
 use Dbsnag\Copier;
 use Dbsnag\Database;
-use Dbsnag\Extras;
 use Dbsnag\Schema;
+use Dbsnag\Tests\DatabaseTestCase;
 
-final class ExtrasTest extends DatabaseTestCase
+final class MySqlExtrasTest extends DatabaseTestCase
 {
     /** @return array{Database, list<string>} the copy, and what was left out */
     private function copy(Address $from): array
@@ -19,7 +19,7 @@ final class ExtrasTest extends DatabaseTestCase
         [$source, $target] = [Database::source($from), Database::target($to)];
         $schema = Schema::of($source);
         (new Copier($source, $target))->copy($schema);
-        $leftOut = (new Extras($source, $target))->copy($schema);
+        $leftOut = $target->engine->extras($source, $target, $schema);
 
         return [Database::target($to), $leftOut];
     }

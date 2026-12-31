@@ -32,7 +32,7 @@ final readonly class Prover
             if ($columns === []) {
                 continue;
             }
-            foreach ($this->copy->each('SELECT '.implode(', ', array_map(Database::name(...), array_keys($columns))).' FROM '.Database::name($table->name)) as $row) {
+            foreach ($this->copy->each($this->copy->select($table, array_map(strval(...), array_keys($columns)))) as $row) {
                 foreach ($row as $name => $value) {
                     if ($value === null || $value === '') {
                         continue;

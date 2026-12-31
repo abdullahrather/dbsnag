@@ -23,20 +23,7 @@ final readonly class Mark
     /** Empties the target and marks it, first of all, so that a copy that breaks off can be made anew too. */
     public static function renew(Database $target): void
     {
-        $target->run('SET SESSION foreign_key_checks = 0');
-        $names = array_column($target->rows("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'VIEW'"), 'name');
-        foreach ($names as $name) {
-            $target->run('DROP VIEW '.Database::name((string) $name));
-        }
-        foreach ($target->rows('SELECT ROUTINE_TYPE AS kind, ROUTINE_NAME AS name FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()') as $row) {
-            $target->run("DROP {$row['kind']} ".Database::name((string) $row['name']));
-        }
-        // The mark goes last, so that this can be started again when it breaks off.
-        $names = array_column($target->rows("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME = '".self::TABLE."'"), 'name');
-        foreach ($names as $name) {
-            $target->run('DROP TABLE '.Database::name((string) $name));
-        }
-        $target->run('SET SESSION foreign_key_checks = 1');
+        $target->engine->clear($target);
         $target->run('CREATE TABLE '.self::TABLE." (token CHAR(32) NOT NULL PRIMARY KEY) COMMENT 'dbsnag copy --replace may empty this database'");
         $target->run('INSERT INTO '.self::TABLE." VALUES ('".bin2hex(random_bytes(16))."')");
     }

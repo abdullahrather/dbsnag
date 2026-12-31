@@ -124,11 +124,11 @@ final readonly class Links
     /** Whether nearly all values are there. A few may point to rows that were deleted since. */
     private function matches(Table $table, Column $column, Table $other, Column $key): bool
     {
-        $name = Database::name($column->name);
+        $name = $this->database->name($column->name);
         try {
             $row = $this->database->rows(
-                "SELECT COUNT(*) AS number, COUNT(other.found) AS found FROM (SELECT DISTINCT $name AS value FROM ".Database::name($table->name)." WHERE $name IS NOT NULL AND $name <> ".($column->isText() ? "''" : '0').' LIMIT '.self::VALUES.') AS some
-                LEFT JOIN (SELECT '.Database::name($key->name).' AS found FROM '.Database::name($other->name).') AS other ON other.found = some.value'
+                "SELECT COUNT(*) AS number, COUNT(other.found) AS found FROM (SELECT DISTINCT $name AS value FROM ".$this->database->engine->table($table->name)." WHERE $name IS NOT NULL AND $name <> ".($column->isText() ? "''" : '0').' LIMIT '.self::VALUES.') AS sample
+                LEFT JOIN (SELECT '.$this->database->name($key->name).' AS found FROM '.$this->database->engine->table($other->name).') AS other ON other.found = sample.value'
             )[0];
         } catch (Problem) {
             return false; // Texts in different languages can't be compared, so nothing points there.

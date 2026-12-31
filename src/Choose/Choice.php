@@ -35,7 +35,7 @@ final readonly class Choice
      */
     public function each(Database $source, Table $table, array $select): Generator
     {
-        $sql = 'SELECT '.implode(', ', $select).' FROM '.Database::name($table->name);
+        $sql = 'SELECT '.implode(', ', $select).' FROM '.$source->engine->table($table->name);
         $rows = $this->rows[$table->name] ?? null;
         if ($rows === null) {
             yield from $source->each($sql);
@@ -110,7 +110,7 @@ final readonly class Choice
         foreach ($rows as $values) {
             $written[] = implode(', ', array_map(static fn (string $name, string $value): string => $source->literal($table->columns[$name], $value), $columns, $values));
         }
-        $names = implode(', ', array_map(Database::name(...), $columns));
+        $names = implode(', ', array_map($source->name(...), $columns));
 
         return count($columns) === 1
             ? "$names IN (".implode(', ', $written).')'

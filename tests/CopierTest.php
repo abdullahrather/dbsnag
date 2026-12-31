@@ -34,7 +34,7 @@ final class CopierTest extends DatabaseTestCase
         self::assertSame(['t' => $rows], $counts);
         [$a, $b] = [Database::source($from), Database::source($to)];
         self::assertSame($a->rows('SHOW CREATE TABLE t'), $b->rows('SHOW CREATE TABLE t'));
-        $hex = implode(', ', array_map(static fn (string $column): string => 'HEX('.Database::name($column).') AS '.Database::name($column), array_keys(Schema::of($a)->tables['t']->columns)));
+        $hex = implode(', ', array_map(static fn (string $column): string => 'HEX('."`$column`".') AS '."`$column`", array_keys(Schema::of($a)->tables['t']->columns)));
         $before = $a->rows("SELECT $hex FROM t ORDER BY 1");
         self::assertCount($rows, $before);
         self::assertSame($before, $b->rows("SELECT $hex FROM t ORDER BY 1"));

@@ -33,7 +33,7 @@ abstract class DatabaseTestCase extends TestCase
     protected function tearDown(): void
     {
         foreach ($this->created as $name) {
-            $this->server->exec('DROP DATABASE IF EXISTS '.Database::name($name));
+            $this->server->exec('DROP DATABASE IF EXISTS '."`$name`");
         }
         $this->created = [];
     }
@@ -42,10 +42,10 @@ abstract class DatabaseTestCase extends TestCase
     protected function create(string $sql = ''): Address
     {
         $name = 'dbsnag_test_'.bin2hex(random_bytes(6));
-        $this->server->exec('CREATE DATABASE '.Database::name($name).' CHARACTER SET utf8mb4');
+        $this->server->exec('CREATE DATABASE '."`$name`".' CHARACTER SET utf8mb4');
         $this->created[] = $name;
         if ($sql !== '') {
-            $this->server->exec('USE '.Database::name($name));
+            $this->server->exec('USE '."`$name`");
             $statement = $this->server->query($sql);
             // Several statements in one go: walk through all of them, or a mistake in a later one goes unnoticed.
             while ($statement !== false && $statement->nextRowset());

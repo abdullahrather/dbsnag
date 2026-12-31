@@ -92,7 +92,7 @@ final class Chooser
     {
         $key = Choice::key($table);
 
-        return ($key === null ? '' : ' ORDER BY CRC32(CONCAT_WS(\',\', '.implode(', ', array_map(Database::name(...), $key)).')), '.implode(', ', array_map(Database::name(...), $key)))." LIMIT $number";
+        return ($key === null ? '' : ' ORDER BY '.$this->source->engine->mixed($key))." LIMIT $number";
     }
 
     /** Takes the rows found and notes what they need and what belongs to them. */
@@ -136,11 +136,11 @@ final class Chooser
         foreach ($this->incoming[$table->name] ?? [] as $number) {
             $columns = [...$columns, ...$this->links[$number]->otherColumns];
         }
-        $select = $key === null ? $table->select(array_values(array_unique($columns))) : array_map(Database::name(...), array_values(array_unique($columns)));
+        $select = $key === null ? $table->select($this->source, array_values(array_unique($columns))) : array_map(fn (string $name): string => $this->source->engine->read($table->columns[$name]), array_values(array_unique($columns)));
         foreach ($this->outgoing[$table->name] ?? [] as $number) {
             $select = [...$select, ...$this->asWrittenThere($table, $number)];
         }
-        foreach ($this->source->each('SELECT '.implode(', ', $select).' FROM '.Database::name($table->name).$which) as $row) {
+        foreach ($this->source->each('SELECT '.implode(', ', $select).' FROM '.$this->source->engine->table($table->name).$which) as $row) {
             yield Choice::id($table, $row) => $row;
         }
     }
@@ -156,10 +156,10 @@ final class Chooser
         if (array_filter($link->columns, static fn (string $name): bool => $table->columns[$name]->isText()) === []) {
             return [];
         }
-        $isSame = implode(' AND ', array_map(static fn (string $column, string $other): string => 'other.'.Database::name($other).' = '.Database::name($table->name).'.'.Database::name($column), $link->columns, $link->otherColumns));
+        $isSame = implode(' AND ', array_map(fn (string $column, string $other): string => 'other.'.$this->source->name($other).' = '.$this->source->engine->table($table->name).'.'.$this->source->name($column), $link->columns, $link->otherColumns));
 
         return array_map(
-            static fn (string $other, int $i): string => '(SELECT other.'.Database::name($other).' FROM '.Database::name($link->otherTable)." AS other WHERE $isSame LIMIT 1) AS ".Database::name("link $number $i"),
+            fn (string $other, int $i): string => '(SELECT other.'.$this->source->name($other).' FROM '.$this->source->engine->table($link->otherTable)." AS other WHERE $isSame LIMIT 1) AS ".$this->source->name("link $number $i"),
             $link->otherColumns, array_keys($link->otherColumns),
         );
     }

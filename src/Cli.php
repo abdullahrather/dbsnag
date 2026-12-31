@@ -150,13 +150,13 @@ final readonly class Cli
             $of = $choice->count($schema->tables[$table]) === null ? '' : ' of '.$scan->rows[$table]['all'];
             fwrite($this->out, '  '.Report::clean($table).": $rows$of ".("$rows$of" === '1' ? 'row' : 'rows')."\n");
         });
-        foreach ((new Extras($source, $target))->copy($schema) as $reason) {
+        foreach ($target->engine->extras($source, $target, $schema) as $reason) {
             fwrite($this->out, 'Left out: '.Report::clean($reason)."\n");
         }
         fwrite($this->out, "\nLooking for real values in the copy\n");
         $proof = (new Prover($target, $witness))->prove($schema, function () use ($source, $schema, $choice, $replacer): void {
             foreach ($schema->tables as $table) {
-                foreach ($table->select() === [] ? [] : $choice->each($source, $table, $table->select()) as $row) {
+                foreach ($table->select($source) === [] ? [] : $choice->each($source, $table, $table->select($source)) as $row) {
                     $replacer->row($table, $row);
                 }
             }

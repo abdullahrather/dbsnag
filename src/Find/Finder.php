@@ -47,15 +47,15 @@ final readonly class Finder
         foreach ($table->columns as $name => $column) {
             $places[$name] = ['' => new Place($table->name, $name, Names::kind($table, $column), new Shape($column, in_array($name, $keys, true)))];
             if ($column->isText() || $column->type === 'json' || Shape::wants($column)) {
-                $select[] = Database::name($name);
+                $select[] = $this->database->engine->read($column);
             } elseif (in_array($column->type, self::BYTES, true)) {
-                $select[] = 'LEFT('.Database::name($name).', 65536) AS '.Database::name($name);
+                $select[] = 'SUBSTRING('.$this->database->name($name).', 1, 65536) AS '.$this->database->name($name);
             }
         }
-        $all = (int) ($this->database->rows('SELECT COUNT(*) AS number FROM '.Database::name($table->name))[0]['number'] ?? 0);
+        $all = (int) ($this->database->rows('SELECT COUNT(*) AS number FROM '.$this->database->engine->table($table->name))[0]['number'] ?? 0);
         $read = $select === [] ? $all : 0; // Without texts, the names are all there is to see.
         if ($select !== []) {
-            foreach ($this->database->each('SELECT '.implode(', ', $select).' FROM '.Database::name($table->name).$this->part($table, $all)) as $row) {
+            foreach ($this->database->each('SELECT '.implode(', ', $select).' FROM '.$this->database->engine->table($table->name).$this->part($table, $all)) as $row) {
                 $read++;
                 foreach ($row as $name => $value) {
                     if ($value !== null && Shape::wants($table->columns[$name])) {
@@ -107,7 +107,7 @@ final readonly class Finder
             return " LIMIT $this->rows";
         }
 
-        return ' WHERE MOD(CRC32(CONCAT_WS(\',\', '.implode(', ', array_map(Database::name(...), $table->primaryKey)).')), '.intdiv($all, $this->rows).') = 0';
+        return ' WHERE '.$this->database->engine->oneIn(intdiv($all, $this->rows), $table->primaryKey);
     }
 
     /** @param array<string, Place> $places */

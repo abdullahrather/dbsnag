@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dbsnag;
 
+use Dbsnag\Engine\Engine;
+use Dbsnag\Engine\MySql;
 use SensitiveParameter;
 
 /** Where a database is: mysql://user:password@host:3306/name */
@@ -32,6 +34,11 @@ final readonly class Address
             rawurldecode($parts['user'] ?? 'root'),
             rawurldecode($parts['pass'] ?? ''),
         );
+    }
+
+    public function engine(): Engine
+    {
+        return new MySql;
     }
 
     /** For messages: never with the password. */

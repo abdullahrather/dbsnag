@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Dbsnag;
+namespace Dbsnag\Engine;
+
+use Dbsnag\Database;
+use Dbsnag\Problem;
+use Dbsnag\Schema;
 
 /** Copies what isn't a table: functions, procedures, views and triggers. */
-final readonly class Extras
+final readonly class MySqlExtras
 {
     public function __construct(private Database $source, private Database $target) {}
 
@@ -52,7 +56,7 @@ final readonly class Extras
     /** @return string|null why it was left out */
     private function create(string $kind, string $name): ?string
     {
-        $row = $this->source->rows("SHOW CREATE $kind ".Database::name($name))[0] ?? [];
+        $row = $this->source->rows("SHOW CREATE $kind ".$this->source->name($name))[0] ?? [];
         $sql = $row['Create '.ucfirst(strtolower($kind))] ?? $row['SQL Original Statement'] ?? null;
         $label = strtolower($kind)." $name";
         if ($sql === null) {
@@ -74,7 +78,7 @@ final readonly class Extras
         } catch (Problem $e) {
             return "$label: {$e->getMessage()}";
         } finally {
-            $this->target->run('SET SESSION sql_mode = '.$this->target->quote(Database::SQL_MODE));
+            $this->target->run('SET SESSION sql_mode = '.$this->target->quote(MySql::SQL_MODE));
         }
     }
 }
