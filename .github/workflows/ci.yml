@@ -205,6 +205,17 @@ jobs:
           docker run --rm --network host -u "$(id -u)" -v "$PWD:/work" dbsnag copy --report=report.html mysql://root:root@127.0.0.1/shop mysql://root:root@127.0.0.1/shop_test
           grep -q 'No replaced value is left' report.html
           test "$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM shop_test.customers WHERE CONCAT(email, remark) NOT LIKE '%firma%'")" = 1
+      - name: The same with PostgreSQL
+        env:
+          PGPASSWORD: root
+        run: |
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=root postgres:18
+          sql() { psql -h127.0.0.1 -Upostgres -v ON_ERROR_STOP=1 -qtA "$@"; }
+          for i in $(seq 1 30); do sql -c 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done
+          sql -c 'CREATE DATABASE shop' -c 'CREATE DATABASE shop_test'
+          sql -d shop -c 'CREATE TABLE customers (id int PRIMARY KEY, email text, remark text)' -c "INSERT INTO customers VALUES (1, 'marlene@firma.de', 'Ask marlene@firma.de')"
+          cd work && docker run --rm --network host -u "$(id -u)" -v "$PWD:/work" dbsnag copy postgres://postgres:root@127.0.0.1/shop postgres://postgres:root@127.0.0.1/shop_test
+          test "$(sql -d shop_test -c "SELECT count(*) FROM customers WHERE concat(email, remark) NOT LIKE '%firma%'")" = 1
 
   web:
     name: Web interface

@@ -19,7 +19,7 @@ COPY --from=pages /app/public/build web/public/build
 
 FROM alpine:3.23
 LABEL org.opencontainers.image.source=https://github.com/abdullahrather/dbsnag org.opencontainers.image.licenses=MIT
-RUN apk add --no-cache caddy php84 php84-ctype php84-dom php84-fileinfo php84-fpm php84-mbstring php84-opcache php84-openssl php84-pcntl php84-pdo_mysql php84-pdo_sqlite php84-posix php84-session php84-tokenizer php84-xml \
+RUN apk add --no-cache caddy php84 php84-ctype php84-dom php84-fileinfo php84-fpm php84-mbstring php84-opcache php84-openssl php84-pcntl php84-pdo_mysql php84-pdo_pgsql php84-pdo_sqlite php84-posix php84-session php84-tokenizer php84-xml \
     && mkdir -p /data && chown 1000:1000 /data
 COPY web/docker/php.ini /etc/php84/conf.d/dbsnag.ini
 COPY web/docker/fpm.conf /etc/php84/php-fpm.d/www.conf

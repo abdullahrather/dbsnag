@@ -5,7 +5,7 @@ dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--report=F] [--save] [addre
 dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [--replace] [address] [address of the copy]
 ```
 
-An address looks like `mysql://user:password@localhost:3306/shop`. Other programs on the same computer can see what stands on the command line, so an address with a password is better kept in `DBSNAG_FROM` and `DBSNAG_TO`.
+An address looks like `mysql://user:password@localhost:3306/shop`, or `postgres://user:password@localhost:5432/shop` for PostgreSQL. Both have to be of the same kind. Other programs on the same computer can see what stands on the command line, so an address with a password is better kept in `DBSNAG_FROM` and `DBSNAG_TO`.
 
 | Option | |
 |---|---|
@@ -29,14 +29,24 @@ It empties the target once all questions are answered, so an open question leave
 
 ## What it needs
 
-- PHP 8.3 or newer with `pdo_mysql` and `mbstring`, and about 130 MB of memory.
-- A user who may read the source: `SELECT`, `SHOW VIEW` and `TRIGGER`.
+- PHP 8.3 or newer with `mbstring` and `pdo_mysql` or `pdo_pgsql`, and about 130 MB of memory. Very large tables need more for the check at the end.
+- MySQL 8.0, MariaDB 10.11 or PostgreSQL 13, or newer.
+- A user who may read the source. MySQL: `SELECT`, `SHOW VIEW` and `TRIGGER`. PostgreSQL: the role `pg_read_all_data`, or `USAGE` on the schemas and `SELECT` on all tables and sequences, and `BYPASSRLS` if tables have policies.
 - An empty database for the copy, and a user who may do everything there. It can be on another server.
 
-300,000 rows with a name, an address and a note took 34 seconds on a laptop.
+3 million rows took 4 minutes on a laptop.
 
 ## What it copies
 
 Tables with all keys, views, functions, procedures and triggers. Events are left out, because a test copy shouldn't start jobs by itself. So is code that names the source database, because it would still use the real data. What was left out is listed.
+
+### PostgreSQL
+
+- Tables outside of the schema `public` are called `schema.table`, also in the settings.
+- Schemas, extensions, types, sequences and partitions are copied too. Owners and rights aren't, so everything in the copy belongs to the user who makes it.
+- Left out and listed: policies, rules, foreign tables, event triggers, aggregates and large objects.
+- A condition (`CHECK`) that made-up values don't fit counts for new rows only.
+- `--replace` also drops the extensions in the copy and installs them again. The user needs the right to do that.
+- Tables with `INHERITS` can't be copied yet. Partitions can.
 
 Every copy is made up anew: the key that decides who becomes whom is random and never stored.

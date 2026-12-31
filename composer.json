@@ -1,17 +1,20 @@
 {
     "name": "abdullahrather/dbsnag",
-    "description": "Makes a test copy of a MySQL database with made-up people: finds the personal data, asks about the rest, replaces it, and checks the copy",
+    "description": "Makes a test copy of a MySQL or PostgreSQL database with made-up people: finds the personal data, asks about the rest, replaces it, and checks the copy",
     "type": "library",
     "license": "MIT",
-    "keywords": ["mysql", "mariadb", "anonymization", "personal-data", "gdpr", "test-data", "dev"],
+    "keywords": ["mysql", "mariadb", "postgresql", "anonymization", "personal-data", "gdpr", "test-data", "dev"],
     "authors": [{"name": "Abdullah Rather", "homepage": "https://abdullahrather.com"}],
     "require": {
         "php": "^8.3",
         "ext-ctype": "*",
         "ext-json": "*",
         "ext-mbstring": "*",
-        "ext-pdo": "*",
-        "ext-pdo_mysql": "*"
+        "ext-pdo": "*"
+    },
+    "suggest": {
+        "ext-pdo_mysql": "For MySQL and MariaDB",
+        "ext-pdo_pgsql": "For PostgreSQL"
     },
     "require-dev": {
         "laravel/pint": "^1.0",
