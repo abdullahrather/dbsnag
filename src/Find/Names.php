@@ -21,21 +21,21 @@ final class Names
         Kind::FirstName->value => 'firstname fname givenname forename middlename vorname rufname prenom primernombre voornaam imie primeironome',
         Kind::LastName->value => 'lastname lname surname familyname maidenname nachname familienname zuname geburtsname nomfamille nomdefamille apellido apellidos cognome achternaam nazwisko sobrenome apelido',
         Kind::FullName->value => 'fullname realname displayname accountholder cardholder contactperson accountowner kontoinhaber karteninhaber ansprechpartner kontaktperson nomcomplet nombrecompleto nomecompleto volledigenaam',
-        Kind::Username->value => 'username userlogin login loginname nickname nick screenname nicename usernicename benutzername anmeldename spitzname pseudo nomutilisateur nombreusuario nomeutente gebruikersnaam',
+        Kind::Username->value => 'username userlogin login loginname nickname nick screenname nicename usernicename benutzername anmeldename spitzname pseudo nomutilisateur nombreusuario nomeutente gebruikersnaam identifiant messengerid messenger skype skypeid skypename telegram twitter twitterhandle instagram',
         Kind::Birthday->value => 'birthday birthdate dateofbirth dob birth bornon birthyear yearofbirth geburtstag geburtsdatum gebdatum geburtsjahr datenaissance datedenaissance fechanacimiento fechadenacimiento
-            datanascita datadinascita geboortedatum dataurodzenia datanascimento datadenascimento',
+            datanascita datadinascita geboortedatum dataurodzenia datanascimento datadenascimento nascita naissance nacimiento nascimento geboren geb',
         Kind::Street->value => 'street streetaddress streetname address addressline addr postaladdress strasse str strassenname anschrift adresse hausnummer hausnr housenumber rue direccion calle indirizzo adres straat straatnaam huisnummer ulica
             endereco rua',
-        Kind::Postcode->value => 'zip zipcode postcode postalcode plz postleitzahl codepostal codigopostal codicepostale kodpocztowy cep',
+        Kind::Postcode->value => 'zip zipcode postcode postalcode plz postleitzahl codepostal codigopostal codicepostale kodpocztowy cep cp',
         Kind::City->value => 'city town cityname ort wohnort stadt ville ciudad citta stad woonplaats plaats miasto cidade',
         Kind::Iban->value => 'iban bankaccount bankaccountnumber accountnumber accountno kontonummer kontonr bankkonto bankverbindung numerocuenta numeroconto rekeningnummer numerkonta',
         Kind::Card->value => 'cardnumber cardno creditcard creditcardnumber ccnumber kreditkarte kreditkartennummer kartennummer cartebancaire numerotarjeta tarjetacredito cartacredito',
         Kind::IdNumber->value => 'ssn socialsecurity socialsecuritynumber nationalid nationalidnumber passport passportnumber passportno taxid taxnumber driverlicense driverslicense driverlicensenumber driverslicensenumber
             nationalinsurancenumber nino steuernummer steuernr steuerid steueridnr sozialversicherungsnummer svnummer svnr ausweisnummer ausweisnr personalausweis personalausweisnummer reisepass reisepassnummer krankenversicherungsnummer
-            numerosecuritesociale dni nie nif codicefiscale bsn pesel cpf curp',
+            numerosecuritesociale dni nie nif codicefiscale bsn pesel cpf curp codfisc codicefisc kvnummer kvnr krankenversichertennummer versichertennummer insurancenumber insuranceno healthinsurancenumber medicalrecordnumber',
         Kind::Ip->value => 'ip ipaddress ipaddr remoteaddr remoteip clientip userip ipadresse adresseip direccionip ipadres',
         Kind::Secret->value => 'password passwordhash passwd pwd userpass dbpass smtppass adminpass loginpass passphrase secret secretkey clientsecret token apikey apitoken accesstoken refreshtoken privatekey cvv cvc otp totpsecret twofactorsecret recoverycodes
-            twofactorrecoverycodes passwort passworthash kennwort motdepasse mdp contrasena wachtwoord haslo senha',
+            twofactorrecoverycodes passwort passworthash kennwort motdepasse mdp contrasena wachtwoord haslo senha userhash pwdhash',
     ];
 
     /** With one of these beside it, a column tells something about the data and isn't the data itself: phone_type, email_verified_at */
@@ -49,12 +49,18 @@ final class Names
         recipient recipients sender receiver holder parent parents child children guardian guardians donor donors volunteer volunteers lead leads player players billing shipping addresses addressbook profile profiles
         kunde kunden benutzer nutzer mitarbeiter mitglied mitglieder kontakt kontakte personen patienten schueler lehrer gast gaeste empfaenger absender besteller bewerber teilnehmer mieter inhaber autor ansprechpartner adressen
         personne personnes utilisateur utilisateurs employe employes membre membres patiente eleve eleves cliente clientes usuario usuarios empleado empleados persona personas miembro miembros paciente pacientes alumno alumnos
-        clienti utente utenti dipendente dipendenti persone klant klanten gebruiker gebruikers medewerker medewerkers personen klient klienci uzytkownik uzytkownicy pracownik pracownicy osoba osoby funcionario funcionarios pessoa pessoas';
+        clienti utente utenti dipendente dipendenti persone klant klanten gebruiker gebruikers medewerker medewerkers klient klienci uzytkownik uzytkownicy pracownik pracownicy osoba osoby funcionario funcionarios pessoa pessoas
+        professor professors professeur professeurs profesor profesores professore professori enseignant enseignants maestro maestros insegnante insegnanti lecturer lecturers instructor instructors nurse nurses physician physicians arzt aerzte medecin
+        medecins medico medicos medici lawyer lawyers agent agents worker workers trainer trainers coach coaches manager managers reviewer reviewers commenter poster voter winner winners speaker speakers artist artists resident residents
+        assistant assistants parent parents responsable responsables spouse beneficiary beneficiaries';
 
     private const array NAME = ['name', 'names', 'nom', 'nombre', 'nome', 'naam', 'nazwa'];
 
     /** Said of a table that is kept beside the one in use: customers_old */
     private const array ASIDE = ['old', 'new', 'archive', 'archived', 'backup', 'bak', 'copy', 'tmp', 'temp', 'history', 'deleted', 'alt', 'archiv', 'data', 'table', 'tbl'];
+
+    /** What a column holds for the computer, written in front of its name: txtName, dtBirth */
+    private const array PREFIXES = ['txt', 'str', 'vc', 'dt', 'dte', 'fld', 'col', 'num', 'lng', 'int', 'sz', 'f'];
 
     private const array ACCENTS = [
         'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ą' => 'a', 'ç' => 'c', 'ć' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ę' => 'e',
@@ -67,6 +73,9 @@ final class Names
     public static function kind(Table $table, Column $column): ?Kind
     {
         $words = self::words($column->name);
+        if (count($words) > 1 && in_array($words[0], self::PREFIXES, true)) {
+            array_shift($words);
+        }
         // Alone it is a password, but a boarding pass is none.
         $kind = $words === ['pass'] ? Kind::Secret : self::named($words) ?? (self::isName($words) && self::ofPeople($table->name) ? Kind::FullName : null);
 

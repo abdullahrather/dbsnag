@@ -83,6 +83,15 @@ final class PeopleTest extends TestCase
         self::assertSame([], People::in('Anna M. went home'));
     }
 
+    public function test_a_short_last_name_is_no_company(): void
+    {
+        self::assertFalse(People::isCompany('Pedro Sa'));
+        self::assertFalse(People::isCompany('PEDRO SA'));
+        self::assertTrue(People::isCompany('PEDRO GMBH & SONS'));
+        self::assertTrue(People::isCompany('Pedro SA'));
+        self::assertTrue(People::isCompany('Berg & sons'));
+    }
+
     public function test_an_address_is_no_name(): void
     {
         self::assertSame([], People::in('see https://example.org/Anna Berg_1 or Anna.Berg@example.org'));

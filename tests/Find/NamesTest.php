@@ -27,24 +27,24 @@ final class NamesTest extends TestCase
             'phone' => 'phone phone1 mobileNumber TelefonNr tel_privat téléphone_portable telefone',
             'first name' => 'first_name firstName FIRSTNAME vorname prénom imię customerfirstname',
             'last name' => 'last_name surname Nachname apellidos nom_de_famille achternaam',
-            'full name' => 'full_name customer_name CustomerName kundenname recipient_name card_holder_name account_holder',
-            'user name' => 'username user_name user_login nickname Benutzername',
-            'birthday' => 'birthday date_of_birth dob geburtsdatum fecha_nacimiento',
+            'full name' => 'full_name customer_name CustomerName kundenname recipient_name card_holder_name account_holder txtKundenname topic_first_poster_name',
+            'user name' => 'username user_name user_login nickname identifiant messenger_id Benutzername',
+            'birthday' => 'birthday date_of_birth dob dtNascita geburtsdatum fecha_nacimiento',
             'street' => 'street address address_line_1 billing_address Straße rechnungsstrasse lieferadresse indirizzo',
-            'postcode' => 'zip zip_code PLZ postal_code code_postal',
+            'postcode' => 'zip zip_code PLZ postal_code code_postal cp',
             'city' => 'city billing_city Ort ville',
             'bank account' => 'iban account_number Kontonummer',
             'card number' => 'card_number creditCardNumber',
-            'ID number' => 'ssn passport_no tax_id Steuernummer codice_fiscale',
+            'ID number' => 'ssn passport_no tax_id Steuernummer codice_fiscale CodFisc kv_nummer',
             'IP address' => 'ip ip_address last_login_ip REMOTE_ADDR',
-            'password or key' => 'password password_hash pass user_pass remember_token api_key Passwort',
+            'password or key' => 'password password_hash user_hash pass user_pass remember_token api_key Passwort',
         ];
         foreach ($names as $kind => $columns) {
             foreach (explode(' ', $columns) as $column) {
                 yield "$column is $kind" => [Kind::from($kind), $column];
             }
         }
-        foreach (['customers', 'wp_users', 'Kunden_alt', 'contacts_2024', 'clientes', 'tbl_employees'] as $table) {
+        foreach (['customers', 'professeurs', 'wp_users', 'Kunden_alt', 'contacts_2024', 'clientes', 'tbl_employees'] as $table) {
             yield "the name in $table" => [Kind::FullName, 'name', $table];
         }
         yield 'birthday as a date' => [Kind::Birthday, 'birthday', 'things', 'date'];
