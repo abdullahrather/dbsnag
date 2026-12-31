@@ -84,6 +84,16 @@ final class ReplacerTest extends DatabaseTestCase
         self::assertSame(['Qov 7', '', 5], [$data['code'], $data['photo'], $data['size']]);
     }
 
+    public function test_filler_leaves_nothing_of_a_text(): void
+    {
+        $copy = $this->copy("CREATE TABLE t (id INT PRIMARY KEY, note TEXT); INSERT INTO t VALUES (1, 'Qov lives at 71/512, Ghosh Chowk'), (2, '{\"a\": \"Ghosh Chowk\", \"b\": 7712345678}'), (3, NULL)", settings: '{"tables": {"t": {"note": "filler"}}}')->rows('SELECT note FROM t ORDER BY id');
+        $all = json_encode($copy, JSON_THROW_ON_ERROR);
+
+        self::assertDoesNotMatchRegularExpression('/Qov|lives|512|Ghosh|Chowk|7712345678/', $all);
+        self::assertSame(['a', 'b'], array_keys((array) json_decode((string) $copy[1]['note'], true)));
+        self::assertNull($copy[2]['note']);
+    }
+
     #[DataProvider('contradictions')]
     public function test_settings_that_can_not_be_followed_are_explained(string $settings, string $message): void
     {
@@ -98,6 +108,8 @@ final class ReplacerTest extends DatabaseTestCase
         yield 'a town instead of a date' => ['{"born": "city"}', 'The settings say "city" for a.born, but it holds values of the type date. It can be: keep.'];
         yield 'no value where one is needed' => ['{"born": "empty"}', 'The settings say "empty" for a.born, but the column needs a value.'];
         yield 'the same value twice in a unique column' => ['{"code": "empty"}', 'The settings say "empty" for a.code'];
+        yield 'filler in a unique column' => ['{"code": "filler"}', 'The settings say "filler" for a.code, but its values have to be different'];
+        yield 'filler for a date' => ['{"born": "filler"}', 'The settings say "filler" for a.born, but it holds no texts.'];
         yield 'linked columns' => ['{"code": "keep"}', 'The settings say to keep a.code, but b.username, which is linked to it, gets replaced.'];
     }
 

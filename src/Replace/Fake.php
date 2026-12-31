@@ -25,6 +25,8 @@ final readonly class Fake
     private const array CITY = [['Alten', 'Birken', 'Clair', 'Dunkel', 'Eber', 'Fern', 'Glen', 'Hoch', 'Kings', 'Lang', 'Mittel', 'Nieder', 'Ober', 'Port', 'River', 'Stein', 'Tannen', 'Val', 'Winter', 'Zell'],
         ['a', 'e', 'o', 'er', 'en', 'in'], ['bourne', 'brück', 'burgh', 'dorf', 'hafen', 'ham', 'haven', 'mouth', 'münde', 'stedt', 'ville', 'wick']];
 
+    private const array WORDS = ['lorem', 'ipsum', 'dolor', 'sit', 'amet', 'elit', 'sed', 'tempor', 'labore', 'magna', 'aliqua', 'enim', 'minim', 'veniam', 'quis', 'nisi', 'commodo', 'aute', 'irure', 'velit', 'esse', 'fugiat', 'nulla', 'sint', 'culpa', 'mollit', 'anim'];
+
     /** Said of a person in front of the name, and kept */
     private const string TITLES = '/^(?:(?:Mr|Mrs|Ms|Miss|Herr|Frau|Dr|Prof|Mme|M|Sr|Sra|Dott|Ing)\b\.? ?)+/ui';
 
@@ -78,6 +80,27 @@ final readonly class Fake
         }
 
         return self::cut($fake, $length, 0);
+    }
+
+    /** Exchanges every word and digit, and keeps only the form of the text and the tags of HTML. */
+    public function filler(string $text, ?int $length = null): string
+    {
+        $n = 0;
+        $new = (string) preg_replace_callback('~(</?(?:a|b|i|u|p|br|em|h[1-6]|hr|li|ol|ul|td|th|tr|div|img|pre|span|table|tbody|strong|blockquote)(?=[\s/>]))|\d|[\p{L}\p{M}]+|@~ui', function (array $match) use ($text, &$n): string {
+            if (isset($match[1])) {
+                return $match[0];
+            }
+            $n++;
+            if (ctype_digit($match[0])) {
+                return (string) $this->key->number('filler', "$n $text", 10);
+            }
+            $word = self::WORDS[$this->key->number('filler', "$n $text", count(self::WORDS))];
+
+            // Without the @, nothing in it can be an address.
+            return $match[0] === '@' ? ' ' : (preg_match('/^\p{Lu}/u', $match[0]) === 1 ? ucfirst($word) : $word);
+        }, mb_scrub($text));
+
+        return self::cut($new, $length, 0);
     }
 
     /** For columns that hold numbers. The number stays as long as it was, and in the range of every type that could hold it. */

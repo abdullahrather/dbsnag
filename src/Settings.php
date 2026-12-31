@@ -71,7 +71,7 @@ final readonly class Settings
             $said = $this->tables[$name][$column] ?? null;
             if (is_array($said)) {
                 $said = $said[$path ?? ''] ?? null;
-            } elseif ($said !== null && $path !== null && ! in_array(self::meaning($said), [Answer::Keep, Answer::Empty], true)) {
+            } elseif ($said !== null && $path !== null && ! in_array(self::meaning($said), [Answer::Keep, Answer::Empty, Answer::Filler], true)) {
                 // The fields of a JSON value differ, so one kind for all of them would be wrong.
                 $said = null;
             }

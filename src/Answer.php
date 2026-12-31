@@ -11,6 +11,8 @@ enum Answer: string
     case Keep = 'keep';
     /** Texts in which personal data may stand somewhere */
     case Text = 'text';
+    /** Every word becomes another one, for texts that say too much */
+    case Filler = 'filler';
     /** Not to be copied */
     case Empty = 'empty';
 }

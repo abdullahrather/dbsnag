@@ -127,6 +127,7 @@ final class FinderTest extends DatabaseTestCase
         yield 'IDs made by a computer' => ['zz CHAR(36)', 'UUID()', null];
         yield 'article numbers' => ['sku VARCHAR(40)', "CONCAT('QX-', n)", null];
         yield 'long texts' => ['zz TEXT', "CONCAT('the box is blue and the lid is green, number ', n)", null];
+        yield 'long texts with names in some of them' => ['zz TEXT', "CONCAT('the box is blue and the lid is green', IF(n < 9, ', said Marlene Falkenrath', ''))", 'longer texts with full name in them, where an unusual spelling can go unnoticed'];
         yield 'empty' => ['zz VARCHAR(40)', "''", null];
         yield 'replaced anyway' => ['city VARCHAR(40)', "CONCAT('Qov Ülk', n)", null];
         yield 'worked out from others' => ['zz VARCHAR(40) AS (CONCAT(\'Qov Ülk\', id)) STORED', '', null];
