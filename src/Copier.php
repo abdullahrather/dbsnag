@@ -20,7 +20,8 @@ final readonly class Copier
         'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection',
     ];
 
-    public function __construct(private Database $source, private Database $target) {}
+    /** @param Closure(Table, array<string, string|null>): array<string, string|null>|null $change  gets each row before it is written */
+    public function __construct(private Database $source, private Database $target, private ?Closure $change = null) {}
 
     /**
      * @param  Closure(string, int): void|null  $progress  gets each finished table with its number of rows
@@ -61,6 +62,9 @@ final readonly class Copier
         $bytes = 0;
         $this->target->run('START TRANSACTION');
         foreach ($this->source->each('SELECT '.implode(', ', $select).$from) as $row) {
+            if ($this->change !== null) {
+                $row = ($this->change)($table, $row);
+            }
             $values = [];
             foreach ($columns as $column) {
                 $values[] = $this->literal($column, $row[$column->name]);

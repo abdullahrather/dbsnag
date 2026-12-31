@@ -31,6 +31,12 @@ final readonly class Fake
     /** Country codes with one or two digits. All others have three. */
     private const string COUNTRY = '/^(?:1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58])/';
 
+    /** Where the ranges of whole numbers in MySQL end */
+    private const array LIMITS = ['127', '255', '32767', '65535', '8388607', '16777215', '2147483647', '4294967295', '9223372036854775807'];
+
+    /** Below zero they end one further, and only those with a sign count */
+    private const array LIMITS_BELOW = ['128', '32768', '8388608', '2147483648', '9223372036854775808'];
+
     private Scrambler $scrambler;
 
     public function __construct(private Key $key)
@@ -68,6 +74,34 @@ final readonly class Fake
         }
 
         return self::cut($fake, $length, 0);
+    }
+
+    /** For columns that hold numbers. The number stays as long as it was, and in the range of every type that could hold it. */
+    public function number(Kind $kind, string $value): string
+    {
+        if ($kind === Kind::Birthday && preg_match('/^(?:19|20)\d\d(?:\d{4})?$/', $value) === 1) {
+            return $this->birthday($value);
+        }
+        if ($kind === Kind::Ip) {
+            return (string) (10 * 2 ** 24 + $this->key->number('ip', $value, 2 ** 24));
+        }
+
+        if (preg_match('/^(-?)(\d)(\d+)(\.\d+)?$/', $value, $match) !== 1) {
+            return $value;
+        }
+        // Scrambling a result once more until it fits still never makes two the same.
+        $rest = $match[3];
+        do {
+            $rest = $this->scrambler->scramble("$kind->value $match[2]", $rest);
+        } while (self::range($match[2].$rest, $match[1] === '-') !== self::range($match[2].$match[3], $match[1] === '-'));
+
+        return "$match[1]$match[2]$rest".($match[4] ?? '');
+    }
+
+    /** Between which two limits a number lies. As text, because the largest ones don't fit into a PHP number. */
+    private static function range(string $number, bool $isBelow): int
+    {
+        return count(array_filter($isBelow ? self::LIMITS_BELOW : self::LIMITS, static fn (string $limit): bool => [strlen($number), $number] > [strlen($limit), $limit]));
     }
 
     /** Shortens from the front of what may go, so the last characters, which make the value unique, stay. */
