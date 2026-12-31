@@ -36,6 +36,35 @@ jobs:
       - run: vendor/bin/phpunit
       - run: php bin/dbsnag --version
 
+  database:
+    name: Test (${{ matrix.server }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        server: ['mysql:8.0', 'mysql:8.4', 'mysql:9', 'mariadb:10.11', 'mariadb:11.8']
+    services:
+      server:
+        image: ${{ matrix.server }}
+        env:
+          MYSQL_ROOT_PASSWORD: root # only for this test server
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h127.0.0.1 -proot || mariadb-admin ping -h127.0.0.1 -proot"
+          --health-interval 3s --health-retries 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: pdo_mysql
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit --fail-on-skipped
+        env:
+          DBSNAG_TEST_SERVER: mysql://root:root@127.0.0.1:3306/mysql
+
   code:
     name: Code style, types and advisories
     runs-on: ubuntu-latest
