@@ -44,6 +44,27 @@ final class ScanTest extends DatabaseTestCase
         self::assertStringNotContainsString('Qov', $out);
     }
 
+    public function test_questions_are_saved_answered_and_not_asked_again(): void
+    {
+        $address = self::url($this->create("CREATE TABLE t (a VARCHAR(20), b VARCHAR(20)); INSERT INTO t VALUES ('Qov 71', 'Ülk 5')"));
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        unlink($file);
+        try {
+            self::assertSame([2, '', "There is no file $file.\n"], $this->scan("--settings=$file", $address));
+
+            self::assertStringContainsString("The questions are in $file.", $this->scan("--settings=$file", '--save', $address)[1]);
+            self::assertStringNotContainsString('Qov', (string) file_get_contents($file));
+
+            file_put_contents($file, '{"tables": {"t": {"a": "city", "b": "keep"}}}');
+            $out = $this->scan("--settings=$file", '--save', $address)[1];
+            self::assertStringContainsString('a  city  sure  the settings say so', $out);
+            self::assertStringNotContainsString('Only you can say', $out);
+            self::assertSame('{"tables": {"t": {"a": "city", "b": "keep"}}}', file_get_contents($file));
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function test_the_address_can_come_from_the_environment(): void
     {
         putenv('DBSNAG_FROM='.self::url($this->create('CREATE TABLE things (id INT)')));
