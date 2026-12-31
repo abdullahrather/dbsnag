@@ -40,6 +40,8 @@ export function Card({ className = '', ...rest }: ComponentProps<'section'>) {
     return <section {...rest} className={`rounded-xl border border-line bg-card ${className}`} />;
 }
 
+export const input = 'min-h-10 rounded-lg border border-line bg-card px-3 text-[0.9375rem] transition hover:border-soft aria-invalid:border-bad';
+
 const tones = { good: 'bg-mint text-teal', ask: 'bg-ask-back text-ask', bad: 'bg-bad-back text-bad', plain: 'bg-sunk text-soft' };
 
 export function Badge({ tone = 'plain', children }: { tone?: keyof typeof tones; children: ReactNode }) {

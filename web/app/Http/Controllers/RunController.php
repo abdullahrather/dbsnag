@@ -18,7 +18,7 @@ final class RunController
 {
     public function store(Request $request, Project $project): RedirectResponse
     {
-        $request->validate(['kind' => ['required', 'in:scan']]);
+        $request->validate(['kind' => ['required', 'in:scan,copy']]);
         // The table of runs is locked with the first write, so two clicks don't start two runs.
         $run = DB::transaction(static function () use ($request, $project): ?Run {
             $project->touch();

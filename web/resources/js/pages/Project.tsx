@@ -1,16 +1,28 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
-import { Findings } from '../parts/Findings';
+import Columns from '../parts/Columns';
 import Layout from '../parts/Layout';
 import { runName, RunState, Took, When } from '../parts/RunState';
-import { isActive, type Place, type Report, type Run } from '../parts/types';
-import { Button, Card, look, Notice } from '../parts/ui';
+import Rows from '../parts/Rows';
+import { type Answered, isActive, type LinkQuestion, type Place, type Run } from '../parts/types';
+import { Button, Card, look } from '../parts/ui';
 
-type Props = { project: { id: number; name: string; source: Place; target: Place; scannedAt: string | null }; scan: Report | null; runs: Run[] };
+type Props = {
+    project: { id: number; name: string; source: Place; target: Place; scannedAt: string | null };
+    places: Answered[] | null;
+    links: LinkQuestion[];
+    tables: { table: string; rows: number }[];
+    rows: Record<string, number | string>;
+    choices: { kinds: string[]; others: string[] };
+    runs: Run[];
+};
 
-export default function Project({ project, scan, runs }: Props) {
+export default function Project({ project, places, links, tables, rows, choices, runs }: Props) {
+    const { errors } = usePage().props;
+    const file = useRef<HTMLInputElement>(null);
     const removal = useRef<HTMLDialogElement>(null);
     const active = runs.find(isActive);
+    const open = (places ?? []).filter((place) => place.isOpen).length + (Object.keys(rows).length > 0 ? links.filter((link) => link.answer === null).length : 0);
     const start = (kind: Run['kind']) => router.post(`/projects/${project.id}/runs`, { kind });
 
     return (
@@ -28,26 +40,40 @@ export default function Project({ project, scan, runs }: Props) {
                             See what is running
                         </Link>
                     ) : (
-                        <Button kind={scan ? 'plain' : 'main'} onClick={() => start('scan')}>
-                            {scan ? 'Search again' : 'Look for personal data'}
-                        </Button>
+                        <>
+                            <Button kind={places ? 'plain' : 'main'} onClick={() => start('scan')}>
+                                {places ? 'Search again' : 'Look for personal data'}
+                            </Button>
+                            {places && (
+                                <Button disabled={open > 0} onClick={() => start('copy')}>
+                                    {open > 0 ? `Answer ${open} ${open === 1 ? 'question' : 'questions'} first` : 'Make the copy'}
+                                </Button>
+                            )}
+                        </>
                     )}
                 </div>
             </div>
 
             <section className="mt-10">
                 <h2 className="text-lg font-semibold">Personal data</h2>
-                {scan ? (
+                {places ? (
                     <>
                         <p className="mt-1 mb-4 text-[0.9375rem] text-soft">
-                            {scan.tables.length} tables, looked through on {project.scannedAt && <When at={project.scannedAt} />}
+                            {tables.length} tables, looked through on {project.scannedAt && <When at={project.scannedAt} />}
                         </p>
-                        {scan.findings.length + scan.questions.length > 0 ? <Findings findings={scan.findings} questions={scan.questions} /> : <Notice tone="good">Nothing personal was found, and nothing is unclear.</Notice>}
+                        <Columns key={project.scannedAt} project={project.id} places={places} choices={choices} />
                     </>
                 ) : (
                     <p className="mt-1 text-[0.9375rem] text-soft">Nobody has looked yet. dbsnag reads the real database, and shows names of columns but never a value.</p>
                 )}
             </section>
+
+            {places && (
+                <section className="mt-10">
+                    <h2 className="mb-4 text-lg font-semibold">Rows</h2>
+                    <Rows key={JSON.stringify(rows)} project={project.id} tables={tables} rows={rows} links={links} />
+                </section>
+            )}
 
             {runs.length > 0 && (
                 <section className="mt-10">
@@ -74,10 +100,36 @@ export default function Project({ project, scan, runs }: Props) {
                 <Link href={`/projects/${project.id}/edit`} className={look('plain')}>
                     Change the addresses
                 </Link>
+                {places && (
+                    <>
+                        <a href={`/projects/${project.id}/dbsnag.json`} className={look('plain')}>
+                            Download dbsnag.json
+                        </a>
+                        <input
+                            ref={file}
+                            type="file"
+                            accept=".json,application/json"
+                            hidden
+                            onChange={(event) => {
+                                const chosen = event.target.files?.[0];
+                                if (chosen) router.post(`/projects/${project.id}/settings`, { file: chosen }, { preserveScroll: 'errors' });
+                                event.target.value = '';
+                            }}
+                        />
+                        <Button kind="plain" onClick={() => file.current?.click()}>
+                            Upload one
+                        </Button>
+                    </>
+                )}
                 <Button kind="bad" disabled={active !== undefined} onClick={() => removal.current?.showModal()}>
                     Remove
                 </Button>
             </div>
+            {errors.file && (
+                <p role="alert" className="mt-3 text-sm text-bad">
+                    {errors.file}
+                </p>
+            )}
             <dialog ref={removal} aria-labelledby="removal" className="m-auto w-[min(28rem,calc(100%-2.5rem))] rounded-xl border border-line bg-card p-6 text-ink backdrop:bg-black/50">
                 <h2 id="removal" className="text-lg font-semibold">
                     Remove {project.name}?

@@ -7,6 +7,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProjectRequest;
 use App\Models\Project;
 use App\Models\Run;
+use App\Support\Answers;
+use Dbsnag\Answer;
+use Dbsnag\Find\Kind;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +24,7 @@ final class ProjectController
             'source' => Project::shown($project->source),
             'target' => Project::shown($project->target),
             'lastRun' => $project->lastRun?->shown(),
+            'open' => (new Answers($project))->countOpen(),
         ])]);
     }
 
@@ -38,9 +42,15 @@ final class ProjectController
 
     public function show(Project $project): Response
     {
+        $answers = new Answers($project);
+
         return Inertia::render('Project', [
             'project' => ['id' => $project->id, 'name' => $project->name, 'source' => Project::shown($project->source), 'target' => Project::shown($project->target), 'scannedAt' => $project->scanned_at],
-            'scan' => $project->scan,
+            'places' => $project->scan === null ? null : $answers->places(),
+            'links' => $answers->links(),
+            'tables' => $project->scan['tables'] ?? [],
+            'rows' => (object) (is_array($project->settings['rows'] ?? null) ? $project->settings['rows'] : []),
+            'choices' => ['kinds' => array_column(Kind::cases(), 'value'), 'others' => array_column(Answer::cases(), 'value')],
             'runs' => $project->runs()->select(['id', 'project_id', 'kind', 'status', 'started_at', 'finished_at'])->limit(20)->get()->map(static fn (Run $run): array => $run->shown()),
         ]);
     }

@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Enums\Status;
 use App\Models\Project;
 use App\Models\Run;
+use App\Support\Answers;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,7 @@ final class RunDbsnag implements ShouldQueue
         $project = $run->project;
         // A scan shows everything that is there to be said about, also what already has an answer.
         $settings = $run->kind === 'scan' ? array_intersect_key($project->settings, ['rows' => true]) : $project->settings;
-        File::put("$folder/dbsnag.json", json_encode((object) ($settings + ['tables' => (object) []]), JSON_THROW_ON_ERROR));
+        File::put("$folder/dbsnag.json", Answers::json($settings));
 
         // The rest of the environment, such as the key of this application, is none of its business.
         $env = ['DBSNAG_FROM' => Project::url($project->source), 'DBSNAG_TO' => Project::url($project->target)];
@@ -82,6 +83,9 @@ final class RunDbsnag implements ShouldQueue
         };
         $run->finished_at = now()->toImmutable();
         $run->save();
+        if ($run->status === Status::Asked) {
+            (new Answers($project))->add($run->report);
+        }
         if ($run->kind === 'scan' && $run->status === Status::Done) {
             $project->forceFill(['scan' => $run->report, 'scanned_at' => $run->finished_at])->save();
         }
