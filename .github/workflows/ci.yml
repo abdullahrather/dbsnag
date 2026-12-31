@@ -98,3 +98,50 @@ jobs:
           COMPOSER_ROOT_VERSION: 9.9.9
       - run: box compile --no-interaction
       - run: test "$(php dbsnag.phar --version)" = "dbsnag 9.9.9"
+
+  action:
+    name: The action works
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      server:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root # only for this test server
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h127.0.0.1 -proot"
+          --health-interval 3s --health-retries 40
+    env:
+      MYSQL_PWD: root
+    steps:
+      - uses: actions/checkout@v7
+      - name: A database with one made-up customer
+        run: |
+          mysql -h127.0.0.1 -uroot -e "CREATE DATABASE shop; CREATE DATABASE good; CREATE DATABASE bad;
+            CREATE TABLE shop.customers (id INT PRIMARY KEY, email VARCHAR(90), remark VARCHAR(90));
+            INSERT INTO shop.customers VALUES (1, 'marlene@firma.de', 'Ask marlene@firma.de')"
+          echo '{"tables": {"customers": {"remark": "text"}}}' > "my settings.json"
+          echo '{"tables": {"customers": {"remark": "keep"}}}' > dbsnag.json
+      - uses: ./
+        id: good
+        with:
+          from: mysql://root:root@127.0.0.1/shop
+          to: mysql://root:root@127.0.0.1/good
+          settings: my settings.json
+      - uses: ./
+        id: bad
+        continue-on-error: true
+        with:
+          from: mysql://root:root@127.0.0.1/shop
+          to: mysql://root:root@127.0.0.1/bad
+      - name: The first copy is clean, and the second one is noticed
+        env:
+          GOOD: ${{ steps.good.outputs.report }}
+          BAD: ${{ steps.bad.outputs.report }}
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: |
+          test "$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM good.customers WHERE CONCAT(email, remark) NOT LIKE '%firma%'")" = 1
+          grep -q 'No replaced value is left' "$GOOD"
+          test "$OUTCOME" = failure
+          grep -q 'still holds personal data' "$BAD"
