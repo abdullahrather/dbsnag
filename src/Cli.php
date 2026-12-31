@@ -155,7 +155,12 @@ final readonly class Cli
             }
         });
         fwrite($this->out, Report::proof($proof, $replacer->silent()));
-        self::report($options, $scan, $links, $copied, $proof, $replacer->silent());
+        try {
+            self::report($options, $scan, $links, $copied, $proof, $replacer->silent());
+        } catch (Problem $problem) {
+            // What was found in the copy matters more than the file about it.
+            fwrite($this->err, $problem->getMessage()."\n");
+        }
 
         return $proof->isClean() ? 0 : 1;
     }

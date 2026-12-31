@@ -35,11 +35,16 @@ final readonly class Options
         if ($given['settings'] !== null && ! $isSaved && ! is_file($given['settings'])) {
             throw new Problem("There is no file {$given['settings']}.");
         }
+        $report = $given['report'];
+        // Better now than after a long copy
+        if ($report !== null && ! (is_file($report) ? is_writable($report) : is_dir(dirname($report)) && is_writable(dirname($report)))) {
+            throw new Problem("I can't write the file $report.");
+        }
         $found = [];
         foreach ($variables as $i => $variable) {
             $found[] = Address::parse($addresses[$i] ?? (getenv($variable) ?: throw new Problem("Which database? Give its address or set $variable. See dbsnag --help.")));
         }
 
-        return new self($found, $given['rows'] === '0' ? PHP_INT_MAX : (int) $given['rows'], $given['settings'] ?? 'dbsnag.json', $isSaved, $given['report']);
+        return new self($found, $given['rows'] === '0' ? PHP_INT_MAX : (int) $given['rows'], $given['settings'] ?? 'dbsnag.json', $isSaved, $report);
     }
 }

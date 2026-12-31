@@ -144,6 +144,15 @@ final class CopyTest extends DatabaseTestCase
         self::assertStringNotContainsString('firma', $out);
     }
 
+    public function test_a_report_that_can_not_be_written_is_noticed_before_the_work(): void
+    {
+        $from = self::url($this->create('CREATE TABLE things (id INT)'));
+        $to = $this->create();
+
+        self::assertSame([2, '', "I can't write the file /nowhere/report.html.\n"], $this->cli('copy', '--report=/nowhere/report.html', $from, self::url($to)));
+        self::assertSame([], Database::target($to)->rows('SHOW TABLES'));
+    }
+
     public function test_it_needs_both_addresses(): void
     {
         $from = self::url($this->create());
