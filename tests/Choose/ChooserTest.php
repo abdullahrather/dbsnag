@@ -101,7 +101,7 @@ final class ChooserTest extends DatabaseTestCase
         $target = $this->target($sql, $start, $whole);
         $rows = [];
         foreach (Schema::of($target)->tables as $name => $table) {
-            $values = array_column($target->rows('SELECT '.Database::name((string) array_key_first($table->columns)).' AS v FROM '.Database::name($name).' ORDER BY 1'), 'v');
+            $values = array_column($target->rows('SELECT '.$target->name((string) array_key_first($table->columns)).' AS v FROM '.$target->name($name).' ORDER BY 1'), 'v');
             $rows[$name] = in_array($name, $whole, true) ? count($values) : implode(',', $values);
         }
 
@@ -123,9 +123,9 @@ final class ChooserTest extends DatabaseTestCase
         // Every link has to lead somewhere.
         foreach ($schema->tables as $table) {
             foreach ($table->foreignKeys as $key) {
-                $on = implode(' AND ', array_map(static fn (string $a, string $b): string => 'x.'.Database::name($a).' = y.'.Database::name($b), $key->columns, $key->otherColumns));
-                $set = implode(' AND ', array_map(static fn (string $a): string => 'x.'.Database::name($a).' IS NOT NULL', $key->columns));
-                self::assertSame([], $target->rows('SELECT 1 FROM '.Database::name($table->name).' x LEFT JOIN '.Database::name($key->otherTable)." y ON $on WHERE $set AND y.".Database::name($key->otherColumns[0]).' IS NULL'));
+                $on = implode(' AND ', array_map(fn (string $a, string $b): string => 'x.'.$target->name($a).' = y.'.$target->name($b), $key->columns, $key->otherColumns));
+                $set = implode(' AND ', array_map(fn (string $a): string => 'x.'.$target->name($a).' IS NOT NULL', $key->columns));
+                self::assertSame([], $target->rows('SELECT 1 FROM '.$target->name($table->name).' x LEFT JOIN '.$target->name($key->otherTable)." y ON $on WHERE $set AND y.".$target->name($key->otherColumns[0]).' IS NULL'));
             }
         }
 

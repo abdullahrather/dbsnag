@@ -179,7 +179,7 @@ final class Replacer
             if ($names === []) {
                 continue;
             }
-            foreach ($source->each('SELECT '.implode(', ', array_map(static fn (int|string $name): string => Database::name((string) $name), array_keys($names))).' FROM '.Database::name($table->name)) as $row) {
+            foreach ($source->each($source->select($table, array_map(strval(...), array_keys($names)))) as $row) {
                 foreach ($row as $column => $value) {
                     if ($value !== null && isset($names[$column])) {
                         $this->texts->learn($names[$column], mb_scrub($value));

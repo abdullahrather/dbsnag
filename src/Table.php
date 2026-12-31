@@ -26,11 +26,10 @@ final readonly class Table
      * @param  list<string>  $others  further columns to read
      * @return list<string>
      */
-    public function select(array $others = []): array
+    public function select(Database $database, array $others = []): array
     {
-        // MySQL shows only six digits of a FLOAT. Adding zero turns it into a DOUBLE, which is shown in full.
-        $select = array_map(static fn (Column $column): string => $column->type === 'float' ? Database::name($column->name).' + 0e0 AS '.Database::name($column->name) : Database::name($column->name), array_values($this->written()));
+        $names = array_map(strval(...), array_keys($this->written()));
 
-        return [...$select, ...array_map(Database::name(...), array_values(array_diff($others, array_keys($this->written()))))];
+        return array_map(fn (string $name): string => $database->engine->read($this->columns[$name]), [...$names, ...array_values(array_diff($others, $names))]);
     }
 }

@@ -24,29 +24,25 @@ final readonly class Copier
     public function copy(Schema $schema, ?Closure $progress = null): void
     {
         $this->target->mustBeEmpty();
-        // Tables may refer to each other in a circle, so no order would satisfy the checks.
-        $this->target->run('SET SESSION foreign_key_checks = 0, SESSION unique_checks = 0');
-        foreach ($schema->tables as $table) {
-            $this->target->run((string) ($this->source->rows('SHOW CREATE TABLE '.Database::name($table->name))[0]['Create Table'] ?? ''));
-        }
+        $this->target->engine->prepare($this->source, $this->target, $schema);
         foreach ($schema->tables as $table) {
             $rows = $this->rows($table);
             if ($progress !== null) {
                 $progress($table->name, $rows);
             }
         }
-        $this->target->run('SET SESSION foreign_key_checks = 1, SESSION unique_checks = 1');
+        $this->target->engine->finish($this->source, $this->target, $schema);
     }
 
     private function rows(Table $table): int
     {
         $columns = $table->written();
-        $select = $table->select();
+        $select = $table->select($this->source);
         if ($select === []) {
             return 0;
         }
-        $names = array_map(static fn (Column $column): string => Database::name($column->name), $columns);
-        $insert = 'INSERT INTO '.Database::name($table->name).' ('.implode(', ', $names).') VALUES ';
+        $names = array_map(fn (Column $column): string => $this->target->name($column->name), $columns);
+        $insert = 'INSERT INTO '.$this->target->engine->table($table->name).' ('.implode(', ', $names).') VALUES ';
 
         $count = 0;
         $batch = [];
