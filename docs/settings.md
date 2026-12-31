@@ -29,6 +29,8 @@
 
 A column with JSON has its fields, such as `client.name`. `*` stands for each entry of a list. `keep`, `filler` and `empty` can also be said for the whole column.
 
+Values written by PHP's `serialize()`, as in WordPress, get one answer for the whole column. `text` also goes by the names inside, such as `billing_first_name`, and the lengths are corrected, so the application can still read them.
+
 The table `*` stands for all tables. What is said about a single table counts more. An answer also counts more than what dbsnag found itself, so this is the way to correct a false alarm.
 
 An open question starts with a `?`. `copy` refuses to start while there is one.
