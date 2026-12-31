@@ -109,6 +109,16 @@ final class FakeTest extends TestCase
         self::assertSame(16, strlen(self::fake()->value(Kind::Phone, '+49 151 23456789', 16)));
     }
 
+    public function test_an_address_in_a_narrow_column_still_reaches_nobody(): void
+    {
+        for ($length = 1; $length <= 40; $length++) {
+            $fake = self::fake()->value(Kind::Email, 'anna@firma.de', $length, true);
+
+            self::assertLessThanOrEqual($length, strlen($fake));
+            self::assertMatchesRegularExpression('/^(?:[a-z2-9]+|[^@]+@(?:a\.test|example\.(?:com|net|org)))$/', $fake);
+        }
+    }
+
     public function test_nothing_stays_nothing(): void
     {
         foreach (Kind::cases() as $kind) {

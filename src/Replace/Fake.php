@@ -141,14 +141,20 @@ final readonly class Fake
         };
     }
 
-    /** At example.com, .net or .org, which are reserved, so no message can reach anybody. */
+    /**
+     * At example.com, .net or .org, which are reserved, so no message can reach anybody. A narrow column gets the ending
+     * .test, which is reserved too: cut off, example.com would become example.co, and that one is real.
+     */
     private function email(string $value, ?int $length): string
     {
         $value = mb_strtolower(trim($value));
         $domain = '@example.'.['com', 'net', 'org'][$this->key->number('domain', $value, 3)];
+        if ($length !== null && $length < strlen($domain) + 10) {
+            return $length < 9 ? self::cut($this->tag($value), $length, 10) : self::cut($this->tag($value), $length - 7, 10).'@a.test';
+        }
         $local = Names::plain($this->name(self::FIRST, $value).'.'.$this->name(self::LAST, $value)).'.'.$this->tag($value);
 
-        return self::cut($local, $length === null ? null : max(1, $length - strlen($domain)), 10).$domain;
+        return self::cut($local, $length === null ? null : $length - strlen($domain), 10).$domain;
     }
 
     /** With a zero behind the country's code, or two in front: numbers nobody can have, so no call or message arrives. */
