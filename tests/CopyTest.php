@@ -130,12 +130,16 @@ final class CopyTest extends DatabaseTestCase
         $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
         file_put_contents($file, '{"tables": {"log": {"zz": "keep", "extra": "keep", "remark": "text"}}}');
         try {
-            [$code, $out, $err] = $this->cli('copy', "--settings=$file", self::url($from), self::url($this->create()));
+            [$code, $out, $err] = $this->cli('copy', "--settings=$file", "--report=$file.html", self::url($from), self::url($this->create()));
+            $report = (string) file_get_contents("$file.html");
         } finally {
             unlink($file);
+            @unlink("$file.html");
         }
 
         self::assertSame([1, ''], [$code, $err]);
+        self::assertStringContainsString('This copy still holds personal data.', $report);
+        self::assertStringNotContainsString('firma', $report);
         self::assertStringContainsString("  log.extra: 1 real value\n  log.zz: 1 real value\nThis copy still holds personal data. Don't pass it on.\n  log.remark: searched as a text, as you said, but nothing was found.", $out);
         self::assertStringNotContainsString('firma', $out);
     }

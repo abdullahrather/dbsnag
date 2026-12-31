@@ -9,6 +9,8 @@ use Dbsnag\Choose\Chooser;
 use Dbsnag\Choose\Links;
 use Dbsnag\Find\Finder;
 use Dbsnag\Find\Report;
+use Dbsnag\Find\Scan;
+use Dbsnag\Prove\Proof;
 use Dbsnag\Prove\Prover;
 use Dbsnag\Prove\Witness;
 use Dbsnag\Replace\Fake;
@@ -20,8 +22,8 @@ final readonly class Cli
     private const string HELP = <<<'TEXT'
         Makes a safe test copy of a MySQL or MariaDB database.
 
-        Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--save] [address]
-               dbsnag copy [--rows=10000] [--settings=dbsnag.json] [address] [address of the copy]
+        Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--report=F] [--save] [address]
+               dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [address] [address of the copy]
 
         scan looks for personal data and says where it is. It changes nothing and shows no values.
         copy makes a copy with made-up people into an empty database. It only reads the first one, and
@@ -34,6 +36,7 @@ final readonly class Cli
           --rows=N       about how many rows of each table to look at, 0 for all
           --settings=F   the file with what you said about your columns, dbsnag.json if there is one
                          For a smaller copy, write into it where to start: "rows": {"customers": 100}
+          --report=F     write the report into a file too, as .json or .html
           --save         write the open questions into that file, for you to answer
           -h, --help     show this help
           -V, --version  show the version
@@ -62,17 +65,10 @@ final readonly class Cli
         }
         try {
             if ($first === 'scan') {
-                [$file, $rest] = $this->file(array_slice($arguments, 1));
-                $isSaved = in_array('--save', $rest, true);
-                [$rows, $from] = $this->options(array_values(array_diff($rest, ['--save'])), ['DBSNAG_FROM']);
-
-                return $this->scan($rows, $from, $file, $isSaved);
+                return $this->scan(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM'], true));
             }
             if ($first === 'copy') {
-                [$file, $rest] = $this->file(array_slice($arguments, 1));
-                [$rows, $from, $to] = $this->options($rest, ['DBSNAG_FROM', 'DBSNAG_TO']);
-
-                return $this->copy($rows, $from, $to, $this->settings($file));
+                return $this->copy(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM', 'DBSNAG_TO'], false));
             }
             // An address in the wrong place may hold a password.
             throw new Problem((preg_match('/^[\w-]{1,30}$/D', $first) === 1 ? "I don't know \"$first\"." : "I don't know that command.").' See dbsnag --help.');
@@ -81,30 +77,6 @@ final readonly class Cli
 
             return 2;
         }
-    }
-
-    /**
-     * Takes the name of the settings file out of the arguments.
-     *
-     * @param  list<string>  $arguments
-     * @return array{string, list<string>} the file and the other arguments
-     */
-    private function file(array $arguments): array
-    {
-        $file = 'dbsnag.json';
-        $others = [];
-        foreach ($arguments as $argument) {
-            if (! str_starts_with($argument, '--settings=')) {
-                $others[] = $argument;
-            } else {
-                $file = substr($argument, strlen('--settings='));
-                if (! is_file($file) && ! in_array('--save', $arguments, true)) {
-                    throw new Problem("There is no file $file.");
-                }
-            }
-        }
-
-        return [$file, $others];
     }
 
     private function settings(string $file): Settings
@@ -116,43 +88,18 @@ final readonly class Cli
         return Settings::parse((string) file_get_contents($file));
     }
 
-    /**
-     * @param  list<string>  $arguments
-     * @param  non-empty-list<string>  $variables  where the addresses are when they aren't given
-     * @return array{int, Address, Address} the second address is the first one again when only one is asked for
-     */
-    private function options(array $arguments, array $variables): array
+    private function scan(Options $options): int
     {
-        $addresses = [];
-        $rows = 10_000;
-        foreach ($arguments as $argument) {
-            if (preg_match('/^--rows=(\d{1,12})$/D', $argument, $match) === 1) {
-                $rows = $match[1] === '0' ? PHP_INT_MAX : (int) $match[1];
-            } elseif (str_starts_with($argument, '-') || count($addresses) === count($variables)) {
-                // Not repeated here, because it could be an address with a password.
-                throw new Problem('I expect '.(count($variables) === 1 ? 'one address' : 'two addresses').' and maybe --rows=10000. See dbsnag --help.');
-            } else {
-                $addresses[] = $argument;
-            }
-        }
-        foreach (array_slice($variables, count($addresses)) as $variable) {
-            $addresses[] = getenv($variable) ?: throw new Problem("Which database? Give its address or set $variable. See dbsnag --help.");
-        }
-        $addresses = array_map(Address::parse(...), $addresses);
-
-        return [$rows, $addresses[0], $addresses[count($addresses) - 1]];
-    }
-
-    private function scan(int $rows, Address $from, string $file, bool $isSaved): int
-    {
+        $file = $options->settings;
         $settings = $this->settings($file);
-        $database = Database::source($from);
+        $database = Database::source($options->addresses[0]);
         $schema = Schema::of($database);
         $links = $this->links($settings, $database, $schema);
-        $scan = (new Finder($database, $rows))->scan($settings->link($schema));
+        $scan = (new Finder($database, $options->rows))->scan($settings->link($schema));
         $open = $settings->apply($scan);
         fwrite($this->out, Report::text($open).Report::links($links));
-        if ($isSaved && ($open->questions !== [] || $links !== [])) {
+        self::report($options, $open, $links);
+        if ($options->isSaved && ($open->questions !== [] || $links !== [])) {
             if (@file_put_contents($file, $settings->with($scan, $links)) === false) {
                 throw new Problem("I can't write the file $file.");
             }
@@ -162,8 +109,10 @@ final readonly class Cli
         return 0;
     }
 
-    private function copy(int $rows, Address $from, Address $to, Settings $settings): int
+    private function copy(Options $options): int
     {
+        [$from, $to] = [$options->addresses[0], $options->addresses[1] ?? $options->addresses[0]];
+        $settings = $this->settings($options->settings);
         $source = Database::source($from);
         $target = Database::target($to);
         $target->mustBeEmpty();
@@ -172,8 +121,11 @@ final readonly class Cli
         $schema = $settings->link($schema);
 
         fwrite($this->out, "Looking for personal data in $from\n");
-        $scan = $settings->apply((new Finder($source, $rows))->scan($schema));
+        $scan = $settings->apply((new Finder($source, $options->rows))->scan($schema));
         fwrite($this->out, Report::text($scan).Report::links($links));
+        if ($links !== [] || $scan->questions !== []) {
+            self::report($options, $scan, $links);
+        }
         if ($links !== []) {
             throw new Problem('Nothing was copied, because a smaller copy only fits together when it is known which tables belong together. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
         }
@@ -185,7 +137,9 @@ final readonly class Cli
         fwrite($this->out, "\nCopying to $to\n");
 
         $replacer->learn($source);
-        (new Copier($source, $target, $replacer->row(...), $choice))->copy($schema, function (string $table, int $rows) use ($scan, $choice, $schema): void {
+        $copied = [];
+        (new Copier($source, $target, $replacer->row(...), $choice))->copy($schema, function (string $table, int $rows) use ($scan, $choice, $schema, &$copied): void {
+            $copied[$table] = $rows;
             $of = $choice->count($schema->tables[$table]) === null ? '' : ' of '.$scan->rows[$table]['all'];
             fwrite($this->out, '  '.Report::clean($table).": $rows$of ".("$rows$of" === '1' ? 'row' : 'rows')."\n");
         });
@@ -201,8 +155,21 @@ final readonly class Cli
             }
         });
         fwrite($this->out, Report::proof($proof, $replacer->silent()));
+        self::report($options, $scan, $links, $copied, $proof, $replacer->silent());
 
         return $proof->isClean() ? 0 : 1;
+    }
+
+    /**
+     * @param  array<string, string>  $links
+     * @param  array<string, int>  $copied
+     * @param  list<string>  $silent
+     */
+    private static function report(Options $options, Scan $scan, array $links, array $copied = [], ?Proof $proof = null, array $silent = []): void
+    {
+        if ($options->report !== null) {
+            Document::of($options->addresses[0]->database, $scan, $links, $copied, $proof, $silent)->write($options->report);
+        }
     }
 
     /**
