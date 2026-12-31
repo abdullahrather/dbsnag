@@ -174,3 +174,40 @@ jobs:
           docker run --rm --network host -u "$(id -u)" -v "$PWD:/work" dbsnag copy --report=report.html mysql://root:root@127.0.0.1/shop mysql://root:root@127.0.0.1/shop_test
           grep -q 'No replaced value is left' report.html
           test "$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM shop_test.customers WHERE CONCAT(email, remark) NOT LIKE '%firma%'")" = 1
+
+  web:
+    name: Web interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      server:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root # only for this test server
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h127.0.0.1 -proot"
+          --health-interval 3s --health-retries 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: pdo_mysql, pdo_sqlite
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: composer install --no-dev --no-interaction --no-progress
+      - run: composer install --no-interaction --no-progress
+        working-directory: web
+      - run: npm ci
+        working-directory: web
+      - run: composer check && composer audit
+        working-directory: web
+        env:
+          DBSNAG_TEST_SERVER: mysql://root:root@127.0.0.1:3306/mysql
+      - run: npm run types && npm run build && npm audit
+        working-directory: web
