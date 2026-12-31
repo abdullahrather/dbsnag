@@ -38,6 +38,9 @@ final class Replacer
     /** @var array<string, array<string, Answer>> what a person said about the column as a whole */
     private array $said = [];
 
+    /** @var array<string, bool> columns to search as texts, and whether anything was found in them */
+    private array $texted = [];
+
     private readonly Texts $texts;
 
     public function __construct(private readonly Schema $schema, Scan $scan, private readonly Fake $fake, private readonly Settings $settings)
@@ -80,6 +83,7 @@ final class Replacer
                 } elseif ($answer === Answer::Text) {
                     $before = $this->plan[$table->name][$column->name][''] ?? [];
                     $this->plan[$table->name][$column->name][''] = is_array($before) ? $before : [];
+                    $this->texted["$table->name.$column->name"] = false;
                 }
             }
         }
@@ -199,10 +203,19 @@ final class Replacer
                 $row[$name] = $this->fake->filler($value, $table->columns[$name]->length);
             } elseif ($said !== Answer::Keep && $value !== null && $value !== '') {
                 $row[$name] = $this->value($table, $table->columns[$name], $value);
+                if (isset($this->texted["$table->name.$name"]) && $row[$name] !== $value) {
+                    $this->texted["$table->name.$name"] = true;
+                }
             }
         }
 
         return $row;
+    }
+
+    /** @return list<string> columns that a person called texts to search, but in which nothing was found */
+    public function silent(): array
+    {
+        return array_map(strval(...), array_keys(array_filter($this->texted, static fn (bool $isFound): bool => ! $isFound)));
     }
 
     private function value(Table $table, Column $column, string $value): string

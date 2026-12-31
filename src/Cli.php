@@ -9,6 +9,8 @@ use Dbsnag\Choose\Chooser;
 use Dbsnag\Choose\Links;
 use Dbsnag\Find\Finder;
 use Dbsnag\Find\Report;
+use Dbsnag\Prove\Prover;
+use Dbsnag\Prove\Witness;
 use Dbsnag\Replace\Fake;
 use Dbsnag\Replace\Key;
 use Dbsnag\Replace\Replacer;
@@ -23,7 +25,8 @@ final readonly class Cli
 
         scan looks for personal data and says where it is. It changes nothing and shows no values.
         copy makes a copy with made-up people into an empty database. It only reads the first one, and
-        starts once every question about it is answered: scan --save writes them down.
+        starts once every question about it is answered: scan --save writes them down. Then it looks for
+        the real values in the copy, and ends with 1 if it finds one.
 
           address        such as mysql://user@localhost:3306/shop
                          Better in the variables DBSNAG_FROM and DBSNAG_TO when it holds a password:
@@ -177,7 +180,7 @@ final readonly class Cli
         if ($scan->questions !== []) {
             throw new Problem('Nothing was copied, because '.count($scan->questions).' of these places may hold personal data. dbsnag scan --save writes the questions into dbsnag.json for you to answer.');
         }
-        $replacer = new Replacer($schema, $scan, new Fake(Key::random()), $settings);
+        $replacer = new Replacer($schema, $scan, new Fake(Key::random(), $witness = new Witness), $settings);
         $choice = (new Chooser($source, $schema))->choose($settings->rows);
         fwrite($this->out, "\nCopying to $to\n");
 
@@ -189,9 +192,17 @@ final readonly class Cli
         foreach ((new Extras($source, $target))->copy($schema) as $reason) {
             fwrite($this->out, 'Left out: '.Report::clean($reason)."\n");
         }
-        fwrite($this->out, "Done. What you said to keep was copied as it is.\n");
+        fwrite($this->out, "\nLooking for real values in the copy\n");
+        $proof = (new Prover($target, $witness))->prove($schema, function () use ($source, $schema, $choice, $replacer): void {
+            foreach ($schema->tables as $table) {
+                foreach ($table->select() === [] ? [] : $choice->each($source, $table, $table->select()) as $row) {
+                    $replacer->row($table, $row);
+                }
+            }
+        });
+        fwrite($this->out, Report::proof($proof, $replacer->silent()));
 
-        return 0;
+        return $proof->isClean() ? 0 : 1;
     }
 
     /**
