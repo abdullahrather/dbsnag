@@ -62,4 +62,14 @@ final class WitnessTest extends TestCase
         self::assertSame(['city' => 5], $proof->unchanged(), 'Three short ones can be chance.');
         self::assertFalse($proof->isClean());
     }
+
+    public function test_the_method_of_a_password_may_stay_but_not_the_password(): void
+    {
+        $witness = new Witness;
+        $method = '$argon2id$v=19$m=65536,t=3,p=4$';
+        $witness->saw(Kind::Secret, "{$method}c29tZXNhbHQ\$RdescudvJCsgt3ub", "{$method}q41aRFUinIY\$b18p385x5q4k6h85");
+
+        self::assertSame([], $witness->recognise("{$method}q41aRFUinIY\$b18p385x5q4k6h85"));
+        self::assertNotSame([], $witness->recognise("{$method}c29tZXNhbHQ\$RdescudvJCsgt3ub"));
+    }
 }
