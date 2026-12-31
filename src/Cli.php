@@ -24,7 +24,7 @@ final readonly class Cli
         Makes a safe test copy of a MySQL or MariaDB database.
 
         Usage: dbsnag scan [--rows=10000] [--settings=dbsnag.json] [--report=F] [--save] [address]
-               dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [address] [address of the copy]
+               dbsnag copy [--rows=10000] [--settings=dbsnag.json] [--report=F] [--replace] [address] [address of the copy]
 
         scan looks for personal data and says where it is. It changes nothing and shows no values.
         copy makes a copy with made-up people into an empty database. It only reads the first one, and
@@ -39,6 +39,8 @@ final readonly class Cli
                          For a smaller copy, write into it where to start: "rows": {"customers": 100}
           --report=F     write the report into a file too, as .json or .html
           --save         write the open questions into that file, for you to answer
+          --replace      make an earlier copy anew: empties the second database, but only when it was made
+                         with --replace too, and nothing else
           -h, --help     show this help
           -V, --version  show the version
 
@@ -66,10 +68,10 @@ final readonly class Cli
         }
         try {
             if ($first === 'scan') {
-                return $this->scan(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM'], true));
+                return $this->scan(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM'], '--save'));
             }
             if ($first === 'copy') {
-                return $this->copy(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM', 'DBSNAG_TO'], false));
+                return $this->copy(Options::parse(array_slice($arguments, 1), ['DBSNAG_FROM', 'DBSNAG_TO'], '--replace'));
             }
             // An address in the wrong place may hold a password.
             throw new Problem((preg_match('/^[\w-]{1,30}$/D', $first) === 1 ? "I don't know \"$first\"." : "I don't know that command.").' See dbsnag --help.');
@@ -116,7 +118,7 @@ final readonly class Cli
         $settings = $this->settings($options->settings);
         $source = Database::source($from);
         $target = Database::target($to);
-        $target->mustBeEmpty();
+        $options->isReplaced ? Mark::check($source, $target) : $target->mustBeEmpty();
         $schema = Schema::of($source);
         $links = $this->links($settings, $source, $schema);
         $schema = $settings->link($schema);
@@ -138,6 +140,9 @@ final readonly class Cli
         $witness->expect(array_sum(array_map(static fn (Finding $finding): int => $choice->count($schema->tables[$finding->table]) ?? $scan->rows[$finding->table]['all'], $scan->findings)));
         fwrite($this->out, "\nCopying to $to\n");
 
+        if ($options->isReplaced) {
+            Mark::renew($target);
+        }
         $replacer->learn($source);
         $copied = [];
         (new Copier($source, $target, $replacer->row(...), $choice))->copy($schema, function (string $table, int $rows) use ($scan, $choice, $schema, &$copied): void {

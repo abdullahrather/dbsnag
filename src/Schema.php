@@ -20,6 +20,8 @@ final readonly class Schema
             // MariaDB calls a table that keeps its old rows SYSTEM VERSIONED.
             $names[$row['type'] === 'SYSTEM VERSIONED' ? 'BASE TABLE' : (string) $row['type']][] = (string) $row['name'];
         }
+        // Says something about that database, and isn't a part of it
+        $names['BASE TABLE'] = array_values(array_diff($names['BASE TABLE'], [Mark::TABLE]));
 
         $columns = [];
         foreach ($database->rows(
