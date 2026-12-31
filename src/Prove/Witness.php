@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dbsnag\Prove;
 
 use Dbsnag\Find\Kind;
+use Dbsnag\Replace\Fake;
 
 /** Sees every value that gets replaced, and recognises it when it stands somewhere in the finished copy. */
 final class Witness
@@ -41,7 +42,8 @@ final class Witness
     /** @param bool $isGuess whether it was only found in the middle of a text, where two words can look like a name without being one */
     public function saw(Kind $kind, string $before, string $after, bool $isGuess = false): void
     {
-        $words = self::words($before);
+        // How a password was made stays, so it tells nothing.
+        $words = self::words($kind === Kind::Secret ? substr($before, strlen(Fake::method($before))) : $before);
         $value = implode(' ', array_slice($words, 0, self::WORDS));
         $isTelling = self::isTelling($kind, $words) && ! ($isGuess && in_array($kind, [Kind::FullName, Kind::Street], true));
         if ($this->wanted !== null) {

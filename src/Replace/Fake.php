@@ -349,9 +349,15 @@ final readonly class Fake
         if (! mb_check_encoding($value, 'UTF-8')) {
             return $this->key->bytes('secret', $value, max(1, strlen($value)));
         }
-        $method = preg_match('/^\$[a-z0-9-]+\$(?:[a-z0-9=,]+\$)*/', $value, $match) === 1 ? $match[0] : '';
+        $method = self::method($value);
 
         return $method.$this->scrambler->scramble('secret', substr($value, strlen($method)));
+    }
+
+    /** What stays of a password: how it was made, such as $argon2id$v=19$m=65536,t=3,p=4$ */
+    public static function method(string $value): string
+    {
+        return preg_match('/^\$[a-z0-9-]+\$(?:[a-z0-9=,]+\$)*/', $value, $match) === 1 ? $match[0] : '';
     }
 
     /** Puts characters where the letters and digits were, so gaps stay: DE89 3704 … */
