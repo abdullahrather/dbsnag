@@ -4,7 +4,7 @@ import { RunState, When } from '../parts/RunState';
 import type { Place, Run } from '../parts/types';
 import { Badge, look } from '../parts/ui';
 
-type Item = { id: number; name: string; source: Place; target: Place; lastRun: Run | null };
+type Item = { id: number; name: string; source: Place; target: Place; lastRun: Run | null; open: number };
 
 export default function Home({ projects }: { projects: Item[] }) {
     if (projects.length === 0) {
@@ -30,7 +30,7 @@ export default function Home({ projects }: { projects: Item[] }) {
                 </Link>
             </div>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {projects.map(({ id, name, source, target, lastRun }, i) => (
+                {projects.map(({ id, name, source, target, lastRun, open }, i) => (
                     <li key={id} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
                         <Link href={`/projects/${id}`} className="flex h-full flex-col gap-4 rounded-xl border border-line bg-card p-5 transition hover:-translate-y-0.5 hover:border-teal hover:shadow-lg hover:shadow-teal/5">
                             <span className="text-lg font-semibold break-words">{name}</span>
@@ -43,7 +43,7 @@ export default function Home({ projects }: { projects: Item[] }) {
                                 </span>
                             </span>
                             <span className="mt-auto flex flex-wrap items-center gap-2 text-sm text-soft">
-                                {lastRun ? <RunState run={lastRun} /> : <Badge>New</Badge>}
+                                {open > 0 && lastRun?.status === 'done' ? <Badge tone="ask">{open === 1 ? '1 question' : `${open} questions`}</Badge> : lastRun ? <RunState run={lastRun} /> : <Badge>New</Badge>}
                                 {lastRun?.finishedAt && <When at={lastRun.finishedAt} />}
                             </span>
                         </Link>

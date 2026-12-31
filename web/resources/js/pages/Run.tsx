@@ -1,6 +1,7 @@
 import { Link, router, usePoll } from '@inertiajs/react';
 import { useEffect } from 'react';
 import Layout from '../parts/Layout';
+import Result from '../parts/Result';
 import { runName, RunState, Took, When } from '../parts/RunState';
 import { isActive, type Report, type Run as RunType } from '../parts/types';
 import { Button, Card, look, Notice } from '../parts/ui';
@@ -41,12 +42,23 @@ export default function Run({ run, project }: Props) {
                     )}
                 </span>
             </div>
+            {run.status === 'asked' && (
+                <div className="mt-6">
+                    <Notice tone="ask">Nothing was copied. There are new questions, because the database or the rows have changed: answer them on the page of {project.name}.</Notice>
+                </div>
+            )}
+            {run.kind === 'copy' && run.report && (run.status === 'done' || run.status === 'left') && (
+                <div className="mt-6">
+                    <Result report={run.report} project={project.id} />
+                </div>
+            )}
             {run.status === 'failed' && (
                 <div className="mt-6">
                     <Notice tone="bad">It broke off. The last lines below say why.</Notice>
                 </div>
             )}
-            <Card aria-label="What dbsnag says" className="mt-6 overflow-x-auto">
+            {!isRunning && run.kind === 'copy' && <h2 className="mt-8 text-lg font-semibold">What dbsnag said</h2>}
+            <Card aria-label="What dbsnag says" className="mt-3 overflow-x-auto">
                 <pre className="min-h-40 p-5 font-mono text-[0.8125rem] leading-relaxed" tabIndex={0}>
                     {run.log || (run.status === 'waiting' ? 'Waiting for its turn…' : isRunning ? 'Looking through the tables…' : 'It said nothing.')}
                 </pre>
