@@ -26,6 +26,7 @@ final class CopyTest extends DatabaseTestCase
         self::assertSame([0, ''], [$code, $err]);
         self::assertStringContainsString('email  email  sure', $out);
         self::assertStringContainsString('  people: 2 rows', $out);
+        self::assertStringContainsString('None of the 2 real values that were replaced is in the copy.', $out);
         self::assertStringNotContainsString('firma.de', $out);
         self::assertStringNotContainsString('@example.', $out);
         $copied = array_column(Database::target($to)->rows('SELECT email FROM mails'), 'email');
@@ -120,6 +121,23 @@ final class CopyTest extends DatabaseTestCase
         }
 
         self::assertSame(['2'], array_column(Database::target($to)->rows('SELECT id FROM orders ORDER BY id'), 'id'));
+    }
+
+    public function test_it_fails_when_a_real_value_is_left(): void
+    {
+        $from = $this->create("CREATE TABLE people (id INT PRIMARY KEY, email VARCHAR(90)); CREATE TABLE log (id INT PRIMARY KEY, zz VARCHAR(90), extra JSON, remark VARCHAR(90));
+            INSERT INTO people VALUES (1, 'marlene@firma.de'), (2, 'tobias@firma.de'); INSERT INTO log VALUES (1, 'sent marlene@firma.de', '{\"zz\": \"marlene@firma.de\"}', 'Qov'), (2, 'nothing', NULL, 'Ülk')");
+        $file = (string) tempnam(sys_get_temp_dir(), 'dbsnag');
+        file_put_contents($file, '{"tables": {"log": {"zz": "keep", "extra": "keep", "remark": "text"}}}');
+        try {
+            [$code, $out, $err] = $this->cli('copy', "--settings=$file", self::url($from), self::url($this->create()));
+        } finally {
+            unlink($file);
+        }
+
+        self::assertSame([1, ''], [$code, $err]);
+        self::assertStringContainsString("  log.extra: 1 real value\n  log.zz: 1 real value\nThis copy still holds personal data. Don't pass it on.\n  log.remark: searched as a text, as you said, but nothing was found.", $out);
+        self::assertStringNotContainsString('firma', $out);
     }
 
     public function test_it_needs_both_addresses(): void

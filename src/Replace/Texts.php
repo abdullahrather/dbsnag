@@ -44,7 +44,7 @@ final class Texts
             if ($hit->offset < $done) {
                 continue;
             }
-            $new .= substr($text, $done, $hit->offset - $done).$this->fake->value($hit->kind, $hit->text);
+            $new .= substr($text, $done, $hit->offset - $done).$this->fake->value($hit->kind, $hit->text, isGuess: true);
             $done = $hit->offset + strlen($hit->text);
         }
 

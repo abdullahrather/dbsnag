@@ -7,6 +7,7 @@ namespace Dbsnag\Replace;
 use Dbsnag\Find\Kind;
 use Dbsnag\Find\Names;
 use Dbsnag\Find\Patterns;
+use Dbsnag\Prove\Witness;
 
 /**
  * Makes up a value for a real one. The same person stays the same everywhere: the first name in the user table, in an
@@ -41,7 +42,7 @@ final readonly class Fake
 
     private Scrambler $scrambler;
 
-    public function __construct(private Key $key)
+    public function __construct(private Key $key, private ?Witness $witness = null)
     {
         $this->scrambler = new Scrambler($key);
     }
@@ -49,8 +50,17 @@ final readonly class Fake
     /**
      * @param  int|null  $length  most characters the column takes
      * @param  bool  $unique  whether two people may not get the same one
+     * @param  bool  $isGuess  whether it was only found in the middle of a text
      */
-    public function value(Kind $kind, string $value, ?int $length = null, bool $unique = false): string
+    public function value(Kind $kind, string $value, ?int $length = null, bool $unique = false, bool $isGuess = false): string
+    {
+        $fake = $this->make($kind, $value, $length, $unique);
+        $this->witness?->saw($kind, $value, $fake, $isGuess);
+
+        return $fake;
+    }
+
+    private function make(Kind $kind, string $value, ?int $length, bool $unique): string
     {
         if (trim($value) === '') {
             return $value;
@@ -105,6 +115,14 @@ final readonly class Fake
 
     /** For columns that hold numbers. The number stays as long as it was, and in the range of every type that could hold it. */
     public function number(Kind $kind, string $value): string
+    {
+        $fake = $this->makeNumber($kind, $value);
+        $this->witness?->saw($kind, $value, $fake);
+
+        return $fake;
+    }
+
+    private function makeNumber(Kind $kind, string $value): string
     {
         if ($kind === Kind::Birthday && preg_match('/^(?:19|20)\d\d(?:\d{4})?$/', $value) === 1) {
             return $this->birthday($value);
